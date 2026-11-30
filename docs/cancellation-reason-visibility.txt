@@ -1,0 +1,20 @@
+MOTIVO DE ANULACIÓN VISIBLE — preparado el 30/11/2026, sin publicar.
+
+El motivo ya se envía a cancellation_reason y metadata.cancelReason por las
+rutas de cancelación existentes. El listado de la ficha no lo mostraba; el
+listado Canceladas de la agenda ya lo incluía. No se consultaron registros reales.
+
+Muestra «Motivo de anulación» y quién anula en Ficha > Agenda > Listado de
+citas, dentro de Estado; también en el detalle de cita y en Canceladas.
+Solo para citas canceladas; sin motivo muestra «Sin motivo registrado».
+Respeta saltos de línea y escapa texto introducido por el usuario.
+Conserva filtros y acciones, escrituras, permisos y datos existentes.
+No añade el motivo a calendarios, mensajes, impresiones ni exportaciones.
+
+Validación con datos sintéticos y red externa bloqueada: 10 comprobaciones
+unitarias por clínica, formulario real de listado/filtros, detalle de Agenda
+y Canceladas en Chrome, escritorio y móvil. Regresión de selección de grupos
+correcta en las dos clínicas; traza de cancelación de Murcia correcta.
+Sintaxis de 193 scripts de Murcia y 186 de Alicante correcta. Sin errores
+de página. Capturas y pruebas de regresión en esta carpeta y evidence/.
+
