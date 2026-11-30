@@ -55,5 +55,10 @@
   const hasPayment=appointment.paymentStatus==='Cobrado'||Number(appointment.paidAmount)>0||appointment.centralPaymentId||appointment.historicalPaymentBasis;
   return hasPayment?'La cita está cancelada. El cobro se conserva y no se ha registrado ninguna devolución. ¿Quieres revisar si corresponde una devolución?':'';
  }
- window.atlasCareFinance=Object.freeze({appointmentState,appointmentGroups,paymentState,paymentGroups,allocations,chargeSummary,applyPayment,paymentTiming,operationType,cancellationReview});
+ function cancellationDetails(appointment){
+  if(!appointmentState(appointment).startsWith('Cancelada'))return '';
+  const meta=appointment.metadata||{},value=v=>typeof v==='string'?v.trim():'',reason=value(appointment.cancellation_reason)||value(appointment.cancelReason)||value(meta.cancelReason),who=value(appointment.cancelledBy)||value(appointment.cancellationBy)||value(meta.cancelledBy),escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return '<div class="appointment-cancellation-details small" style="margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere"><b>Motivo de anulación:</b> '+escape(reason||'Sin motivo registrado')+(who?'\n<b>Anulada por:</b> '+escape(who):'')+'</div>';
+ }
+ window.atlasCareFinance=Object.freeze({appointmentState,appointmentGroups,paymentState,paymentGroups,allocations,chargeSummary,applyPayment,paymentTiming,operationType,cancellationReview,cancellationDetails});
 })();
