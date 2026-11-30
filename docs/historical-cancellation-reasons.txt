@@ -1,0 +1,16 @@
+MOTIVOS DE ANULACIONES ANTERIORES — 30/11/2026
+
+Al comprobar la mejora publicada se reprodujo un fallo con datos ficticios:
+appointments:listForPatient omitía cancellation_reason y cancelled_at. Los
+motivos guardados únicamente en el campo principal no llegaban a la ficha.
+Se añaden esos dos campos a la proyección existente, sin cambiar filtros,
+permisos, paginación, datos, agenda, exportaciones ni comunicaciones.
+
+Prueba del manejador real con servidor ficticio que respeta select: historial
+completo de 505 citas anteriores a la mejora (dos páginas) y consulta por fechas.
+Comprueba motivo principal, metadata.cancelReason, formato local antiguo,
+precedencia del principal, ausencia de motivo y cita restablecida.
+Chrome: motivos visibles en listado real de ficha tras recarga, filtro de
+canceladas, escritorio y móvil, sin errores y con toda la red bloqueada.
+La misma prueba falla antes del cambio y pasa después en ambas clínicas.
+No consulta ni modifica datos clínicos reales ni necesita cambios del servidor.
