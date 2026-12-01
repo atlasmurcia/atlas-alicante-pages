@@ -12,8 +12,8 @@
   const norm=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const round=value=>Math.round(Number(value||0)*100)/100;
   const month=value=>String(value||'').slice(0,7);
-  const monthStart=value=>/^\d{4}-\d{2}$/.test(String(value||''))?String(value)+'-01':null;
-  const addMonths=(value,amount)=>{const date=new Date(value+'T12:00:00Z');date.setUTCMonth(date.getUTCMonth()+amount);return date.toISOString().slice(0,7)};
+  const monthStart=value=>/^\d{4}-(0[1-9]|1[0-2])$/.test(String(value||''))?String(value)+'-01':null;
+  const addMonths=(value,amount)=>{const date=new Date(monthStart(value)+'T12:00:00Z');date.setUTCMonth(date.getUTCMonth()+amount);return date.toISOString().slice(0,7)};
   const monthEnd=value=>addMonths(value,1)+'-01';
 
   function parseNotes(value){
