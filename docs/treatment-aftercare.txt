@@ -22,9 +22,11 @@ MBST, ondas de choque y bomba. Alicante tampoco introduce PhysicalM, inexistente
 Se prefiere una visita continua; si no encajan todos los profesionales y
 equipos, se buscan días separados con las mismas disponibilidades. Se
 conservan las reglas locales de orden y ocupación. Un equipo de 15 minutos
-no genera por sí solo una visita aislada. PhysicalM dinámico en Murcia sigue
-inmediatamente a la revisión manual; DPA y readaptación en Alicante no se
-hacen el mismo día cuando la regla local lo impide.
+no genera por sí solo una visita aislada. PhysicalM dinámico queda fuera del
+seguimiento presencial, también si estaba en el tratamiento original. La
+validación rechaza su inclusión incluso mezclado con una revisión manual.
+DPA y readaptación en Alicante no se hacen el mismo día cuando la regla
+local lo impide.
 
 2. REACTIVACIÓN MBST
 Opción independiente, habilitada cuando el presupuesto contiene MBST.
