@@ -1,4 +1,4 @@
-PLANIFICACIÓN DE ALICANTE — reglas confirmadas el 18/11/2026
+PLANIFICACIÓN DE ALICANTE — reglas actualizadas el 01/12/2026
 
 Las reglas se aplican a los profesionales seleccionados en cada plan, con
 sus competencias, estado activo y horarios. No están vinculadas a nombres
@@ -28,8 +28,11 @@ Sesiones manuales:
 
 Se conservan las reglas locales de MBST, equipos, horarios, competencias y
 duraciones. Tracción conserva 30 minutos de equipo y 5 de atención profesional;
-no se cambia a los tiempos de Robot de Murcia. Sin PhysicalM se conserva
-ondas después de las sesiones manuales. Los grupos de sesiones se colocan
+no se cambia a los tiempos de Robot de Murcia. Se intenta colocar ondas después de las sesiones manuales;
+si la unión deja sesiones pendientes, se recalcula sin ella y se elige la
+alternativa que asigne más sesiones. Las ondas se asignan al readaptador
+elegido y autorizado; pueden ir otro día u hora compatible. No se sustituye
+si falta o no tiene horario o competencias. Los bloques manuales se colocan
 completos y las cantidades incompatibles quedan pendientes, sin inventarlas.
 
 La revisión previa a aprobar comprueba también las citas existentes del
