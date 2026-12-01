@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><script src="./aftercare-planning.js?v=4"></script><script src="pump-planning.js?v=2"></script><script src="./planning-commit.js?v=3"></script>
+<meta charset="utf-8"><script src="./aftercare-planning.js?v=5"></script><script src="pump-planning.js?v=2"></script><script src="./planning-commit.js?v=3"></script>
 <script src="./appointment-record-kind.js?v=1"></script><script src="./care-finance-model.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ATLAS · Agenda multipaciente funcional</title>
@@ -3117,7 +3117,7 @@ window.sendPaymentDocumentsAutomatically=function(paymentId,patientName){central
  async function applyPlanningDraft(){
   const draft=pendingPlanningDraft;if(!draft||draft.saving)return;
   const approve=document.getElementById('atlasPlanningDraftApprove');
-  const ruleErrors=planningRuleViolations(draft,{allowPartial:true});if(draft.aftercare)ruleErrors.push(...window.atlasAftercare.validate({...draft.aftercare,created:draft.created.filter(r=>r.aftercarePhase&&r.aftercarePhase!=='original')},draft.plan,'alicante'));if(ruleErrors.length)return alert('No se puede aplicar este calendario:\n\n'+ruleErrors.join('\n'));
+  const ruleErrors=planningRuleViolations(draft,{allowPartial:true});if(draft.aftercare)ruleErrors.push(...window.atlasAftercare.validate({...draft.aftercare,created:draft.created.filter(r=>r.aftercarePhase&&r.aftercarePhase!=='original')},draft.plan,'alicante',aftercareAdapter(draft.patient)));if(ruleErrors.length)return alert('No se puede aplicar este calendario:\n\n'+ruleErrors.join('\n'));
   if(draft.replaceable.length)return alert('Hay citas anteriores pendientes de revisar. No se sustituirán automáticamente.');
   draft.saving=true;approve.disabled=true;approve.textContent='Comprobando y guardando el plan completo…';const summary=document.getElementById('atlasPlanningDraftSummary');if(summary)summary.textContent='Comprobando el guardado completo de '+draft.created.length+' citas. Espera la confirmación antes de cerrar o preparar otro plan.';
   try{

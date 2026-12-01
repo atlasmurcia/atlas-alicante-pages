@@ -1,0 +1,34 @@
+MBST FLEX Y DATOS DE BOMBA — corrección preparada el 01/12/2026
+
+El plan conserva la familia MBST explícita del presupuesto. FLEX utiliza
+MBST FLEX y OSTEOSPIN utiliza MBST OSTEOSPIN. Si el equipo indicado no existe,
+la sesión queda pendiente sin sustituir el aparato. También se comprueba al
+aprobar y en las reactivaciones, conservando el servicio y equipo de cada
+tarjeta. Se respetan las reglas locales de duración, frecuencia y calendario.
+En Murcia se corrige la normalización que convertía FLEX en OSTEOSPIN y la
+selección del primer equipo MBST. Alicante ya distinguía ambas familias;
+se conserva su comportamiento y se comprueba mediante la misma regresión.
+
+La ficha incluye pumpCourses (identificador y zona de cada pauta) y
+pumpScheduling (parallel/sequential) en los metadatos guardados del plan.
+Los recupera al recargar la ficha y al reanudar la planificación, sin compartir
+referencias mutables con los datos recibidos. Antes de continuar se confirma
+que la respuesta del servidor contiene exactamente las zonas y el orden
+enviados. Si falta o cambia un dato, se detiene antes de enviar el borrador
+a la agenda. El servidor ya transporta esos metadatos; no requiere migración.
+
+No se rellenan ni corrigen automáticamente planes antiguos cuyos datos se
+perdieron: deben volver a indicarse las zonas y el orden de las bombas. Nunca
+se inventan zonas, se modifican cantidades o se aplican planes existentes.
+No se cambia el profesional asignado ni la disponibilidad del paciente.
+
+Pruebas: tests/planning-flex-pump.cjs y planning-flex-pump-browser.cjs,
+con datos ficticios y red del navegador bloqueada. Cubren las familias MBST,
+ausencia/orden incorrecto de equipos, reactivaciones y alias, el recorrido
+formulario → guardado simulado → ficha nueva → reanudar → borrador, dos pautas
+de bomba y ambos órdenes, confirmación incompleta y seguridad de planes antiguos.
+Se comprueban escritorio y móvil. No se pulsa aprobar ni se crean citas reales.
+
+Caché preparada para publicar: planIdentity=20261201 en Agenda y Ficha;
+aftercare-planning.js?v=5. Antes de usar una publicación nueva, cerrar el
+borrador anterior y recargar la aplicación. Esta rama no está publicada.
