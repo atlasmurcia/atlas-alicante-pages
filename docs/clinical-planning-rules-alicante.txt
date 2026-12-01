@@ -51,3 +51,7 @@ selector de modalidad y la conservación de las opciones en el plan.
 Después de publicar: cerrar el borrador anterior con Volver sin aplicar,
 recargar ATLAS y calcular una propuesta nueva. No se modifican citas ni
 presupuestos ya guardados ni se aplica un plan real durante estas pruebas.
+
+Seguimiento presencial — aclaración del 01/12/2026:
+PhysicalM dinámico no se incluye en el seguimiento presencial del primer mes.
+Se excluye al calcular y se rechaza al validar, sin modificar el ciclo original.
