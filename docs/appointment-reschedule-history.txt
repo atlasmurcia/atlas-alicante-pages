@@ -1,0 +1,91 @@
+REPROGRAMACIÓN DE CITAS CANCELADAS — candidato 02/12/2026
+Estado: preparado y probado con datos ficticios. Sin instalar ni publicar.
+
+Comportamiento
+La cancelación original conserva su registro, estado, fechas y motivo. Una
+operación confirmada crea una única cita nueva Pendiente, con fecha/hora nuevas
+y tratamiento, duración, profesionales, recursos, notas, plan, presupuesto,
+zonas de bomba y atribución existentes. La relación queda en reprogrammedFrom.
+Los reintentos exactos devuelven esa misma cita; otra fecha para el mismo
+original requiere revisar la cita nueva. Una cancelación posterior se puede
+reprogramar desde su propio registro, conservando la cadena.
+
+Guardado
+atlas_rebook_cancelled_appointment ejecuta la operación como el usuario,
+comprueba agenda_read/agenda_write, clínica, paciente, estado, versión y
+duración, serializa escrituras y utiliza la referencia única reschedule:ID.
+Conserva las políticas y los disparadores existentes. No fuerza solapamientos.
+El original no se modifica. Un nuevo disparador impide reactivar desde una
+pantalla antigua el original que ya tiene una cita reprogramada.
+El formulario solo se cierra tras confirmar datos y horarios devueltos; si la
+respuesta se pierde, conserva el formulario y permite reintentar sin duplicar.
+Sin la función instalada, falla de forma explícita sin guardar parcialmente.
+
+Pantalla y sincronización
+Se invalida la caché y se avisa a Agenda y Ficha después del guardado correcto.
+La agenda muestra la nueva fecha, retira filtros que podrían ocultar la cita
+y desplaza la vista hasta su hora. El listado diferencia Original reprogramada
+y Nueva cita, y evita ofrecer otra reprogramación del mismo original.
+Se conservan los horarios y parámetros propios de cada clínica.
+
+Comprobación sintética
+- 23 casos de confirmación, identidad, asignaciones, origen del mensaje,
+  ausencia del complemento de servidor e invalidación de caché por clínica.
+- 18 pruebas PostgreSQL por clínica: original intacto, Pendiente real,
+  reintentos, cadena de cancelaciones, versión, duración, permisos, RLS,
+  histórico protegido, paciente/profesional/recurso ocupado, rechazo de cierre,
+  fallo de escritura con reversión y bloqueo de restauración del original.
+- Chrome usa el botón real de Ficha, el formulario real de Agenda, el puente
+  real con transporte local y PostgreSQL en memoria. Simula respuesta perdida,
+  recibe una actualización antes del reintento, confirma una sola cita, verifica
+  fecha/hora/asignaciones, recarga
+  la agenda desde la base y renderiza el listado real de Ficha. Escritorio y
+  móvil. Conexiones externas bloqueadas. Sin consultas ni escrituras clínicas.
+- Regresiones de navegación y análisis de sintaxis de Agenda, Ficha y entrada.
+Motor local: PGlite 0.5.17; integridad del paquete público verificada.
+
+Instalación pendiente
+La revisión automática rechazó las consultas de estructura de producción:
+las autorizaciones anteriores no cubren este error. No se accedió a filas de
+pacientes/citas, no se instalaron funciones ni disparadores y no se publicó.
+Antes de instalar: autorización expresa para revisar los metadatos necesarios
+del servidor de ambas clínicas; verificar columnas (incluidas lead_id y
+lead_attribution_method), unicidad clinic_id/client_ref, políticas, permisos,
+cierres y protecciones reales. Instalar exclusivamente database.sql de este
+candidato en cada clínica, comprobar las definiciones y publicar por sus PRs
+separados. Las pruebas de escritura generales siguen siendo sintéticas.
+La comprobación de un caso real requiere confirmar clínica e identidad y
+conocer la cita que se va a reprogramar, su nuevo horario y autorización para
+esa escritura concreta. No crear una cita real para hacer una prueba.
+No se considera resuelta la incidencia real hasta verificar la ficha y la
+agenda clínica después de un guardado autorizado.
+
+Reversión
+Retirar primero la nueva interfaz mediante su PR. La función/disparador son
+aditivos y no se necesita tocar registros para desactivar el flujo. No borrar
+citas nuevas ni restaurar originales como parte de una reversión del código.
+
+Revisión del código de alicante
+Alicante: el botón previo abría una copia genérica; cada reintento recibía
+otra referencia local y no se copiaban los vínculos completos de plan/bomba.
+El guardado genérico podía rechazar la reserva en el horario cancelado.
+Base revisada 2f9e923a76798fd9d51ce467fb25a4b568abbd80.
+Aviso previo de consola en la versión base, reproducido antes del cambio:
+planAppointmentPool is not defined, en el adaptador de reglas de recursos.
+No se añade este error ni se repara ese módulo ajeno en este candidato.
+La prueba exige que no aparezcan errores adicionales durante reprogramación.
+
+REVISIÓN AUTORIZADA DEL SERVIDOR — 02/12/2026
+Gely autoriza revisar, instalar y publicar, sin citas reales de prueba.
+Clínicas y pertenencia a sus proyectos confirmadas con metadatos mínimos.
+Revisadas columnas, índices, restricciones, RLS, permisos y disparadores.
+Se conserva la unicidad clinic_id/client_ref y las políticas existentes.
+Se añaden comprobaciones dentro de la transacción para revertir cualquier
+cambio incompatible de duración o asignación por reglas de la clínica.
+El orden de una lista de recursos no cambia la identidad de la asignación.
+Pruebas ampliadas con las definiciones revisadas de conflictos, MBST, cierres
+y reglas de recursos (solo en PostgreSQL ficticio, con IDs remapeados).
+No se han consultado pacientes/citas reales ni ejecutado reservas de prueba
+en producción. La publicación y su comprobación se registran en VALIDACION.txt
+del espacio de trabajo y en la solicitud de cambios correspondiente.
+Alicante: se conservan lead_id y lead_attribution_method; se respetan reglas de Tracción/Camilla/Bomba y se comprueba la reversión de duraciones antiguas incompatibles.
