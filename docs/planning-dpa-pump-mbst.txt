@@ -1,0 +1,77 @@
+PLANIFICACIÓN: DPA, BOMBAS Y SEMANAS MBST — 02/12/2026
+
+Estado: preparado y probado; publicación autorizada expresamente por Gely el
+02/12/2026 en este chat, sin añadir citas reales a la agenda.
+Ramas locales separadas: fix/planning-dpa-pump-mbst en murcia y alicante.
+
+DPA
+El motor seleccionaba al fisio/osteópata principal para DPA. Ahora usa el
+readaptador elegido explícitamente en Planificar sesiones. Conserva el
+catálogo y la competencia poner DPA, la actividad, el horario y los conflictos
+del profesional y del equipo. No autoriza ni sustituye profesionales. La ayuda
+del formulario identifica DPA entre los tratamientos del readaptador.
+
+BOMBAS
+La selección inmediata de una fecha podía dejar el ciclo bloqueado tras dos
+sesiones, aunque existiera otra combinación válida. Cuando quedan bombas
+pendientes, se vuelve a buscar el ciclo completo de diez sesiones por zona,
+con retroceso sobre las fechas y reserva de los tratamientos más restrictivos.
+Se mantienen 4–7 días, zonas, modalidades, numeración, observaciones, orden
+paralelo/secuencial, disponibilidad, cierres y recursos. No se mueve ninguna
+cita existente. La propuesta solo sustituye al borrador si mejora su validación.
+La búsqueda está acotada; si alcanza su límite se informa de ello y no se
+afirma que la agenda esté llena. Una solución incompleta sigue bloqueada.
+
+MBST
+Murcia: si el inicio propuesto deja una semana incompleta, se buscan semanas
+completas para el curso original. El inicio general del plan y sus etapas no
+cambian. El nuevo inicio MBST queda identificado en las filas del borrador y
+en el informe, que exige revisar la fecha antes de aprobar. Se conserva la
+validación por tarjeta y tres sesiones por semana, salvo el resto final que
+ya admiten las reglas de Murcia. Las restricciones incompatibles bloquean.
+Alicante: la búsqueda valida los tres días distintos de sus semanas antes de
+aceptar la solución; descarta inicios parciales y conserva sus parámetros.
+En ambas se conservan equipo/familia, cantidades, disponibilidades y permisos.
+
+COMPROBACIONES
+26 escenarios nuevos (13 por clínica): DPA con ambos readaptadores ficticios;
+ausencia, inactividad, competencia revocada, horario y equipo ocupado; inicio
+MBST en jueves y semana cerrada; dos días insuficientes, fechas concretas y
+equipo ausente; bomba bloqueada tras dos sesiones con solución alternativa,
+aplazamiento del inicio, imposibilidad real en las fechas ficticias, cierres,
+máquina ocupada y dos zonas en paralelo/secuencial; caso combinado de 49
+sesiones sin pendientes. Las identidades de las filas son únicas.
+25 suites correctas: 15 Murcia y 10 Alicante. Incluyen profesionales, bombas,
+MBST, FLEX, persistencia de datos de bomba, preferencias, seguimientos,
+continuidad flexible, iMoove local y reglas manuales de cada centro.
+379 scripts incrustados compilan. Diferencias comprobadas sin errores.
+Chrome con código candidato, pacientes/configuración ficticios y conexiones
+externas bloqueadas: genera las 49 sesiones, muestra el readaptador y el
+aviso del inicio MBST, permite revisar el borrador completo y bloquea un DPA
+sin profesional. Escritorio y móvil. Cerrar sin aplicar conserva cero citas.
+
+INTEGRACIÓN Y ALCANCE
+Se contrastaron los archivos de origen con main de los dos repositorios
+clínicos verificados mediante GitHub. Se incorporaron los cambios posteriores
+de límite semanal de Alicante y de edición de presupuestos de Murcia antes
+de repetir las pruebas. Se preserva el límite de tres días por semana.
+Una prueba anterior de Alicante comparaba horas sin fijar un día común y
+fallaba también con el código de main. Su escenario fija ahora una única
+fecha ficticia para comprobar realmente el orden readaptación/manual/ondas;
+se mantienen las comprobaciones originales de horas y duración.
+Las mejoras distintas pendientes de pauta completa e iMoove no se fusionan.
+Caché preparada en la entrada: planningBlockers=20261202.
+Sin acceso al servidor clínico ni a datos, citas, pacientes o tareas reales.
+Sin escrituras clínicas, comunicaciones, cambios de permisos o publicación.
+El caso de la captura no se ha consultado ni recalculado con datos reales:
+debe generarse un borrador nuevo tras publicar y revisarlo antes de aplicarlo.
+Gely autoriza publicar en Murcia y Alicante y comprobar el funcionamiento
+sin añadir citas reales. Se integró sobre main conservando los cambios
+posteriores de cada clínica. La publicación y su comprobación se registran
+en las pruebas de publicación del espacio de trabajo.
+
+EVIDENCIAS
+test-results-murcia.json y test-results-alicante.json.
+evidence/murcia y evidence/alicante: capturas ficticias y resultados Chrome.
+candidate-heads.json: commits locales y repositorios correspondientes.
+remote-base-proof.json: identidad de los archivos consultados en main.
