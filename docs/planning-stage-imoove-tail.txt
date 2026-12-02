@@ -1,0 +1,44 @@
+PAUTA POR ETAPAS E IMOOVE PENDIENTE — preparado y probado el 02/12/2026
+
+Se reconoce la indicación completa de tres visitas por semana durante las tres
+primeras semanas y una después, incluyendo «que sean» y la terminación «según
+la disponibilidad del paciente y de la agenda». También se reconoce el orden
+«tres días por semana las tres primeras semanas y uno después». Se admiten
+números y palabras. La frase completa se sigue mostrando y conservando.
+Las restricciones adicionales desconocidas no se descartan; los conflictos
+con los campos estructurados siguen bloqueando la aprobación.
+
+La búsqueda anterior ocupaba el único día semanal con equipos que podían
+pautarse otro día. Cuando el readaptador elegido no trabajaba en ese día,
+iMoove quedaba pendiente: su visita aislada de 15 minutos no está permitida.
+
+Ahora, solo si queda iMoove suelto pendiente, se intenta recolocar una visita
+propuesta que contenga exclusivamente SIS, Magnetophysio o VACU dentro de su
+misma semana, incluyendo iMoove en una única visita continua. Se comprueban
+los horarios, competencias, equipos, cierres, frecuencias, máximos diarios y
+la distancia a sesiones anteriores y posteriores. No se añaden tratamientos.
+Se conservan los identificadores de las sesiones recolocadas y se da identidad
+propia a la sesión recuperada. La búsqueda mantiene las reglas de cada centro.
+
+No se mueven citas existentes, visitas con profesional, MBST, bombas,
+seguimientos ni fechas fijadas. No se cambia el profesional elegido ni se
+permiten visitas aisladas de 15 minutos. Readaptación+iMoove sigue siendo
+un bloque de 45 minutos. La sesión queda pendiente si no hay solución válida.
+Los datos de bomba ausentes no se reconstruyen ni se inventan.
+
+Validación con datos ficticios: tests/planning-stage-imoove-tail.cjs y
+planning-stage-imoove-tail-browser.cjs, además de las regresiones de
+planificación, FLEX, bomba, profesionales, seguimientos, reactivaciones,
+iMoove local y continuidad flexible: 19 suites entre ambas clínicas.
+18 nuevos escenarios (9 por clínica); el caso que antes dejaba una iMoove
+pendiente completa las 26 sesiones sintéticas en 13 días, con semanas de
+3,3,3 visitas y 1 visita semanal después. MBST conserva fechas, equipo y horas.
+Chrome verifica la frase completa desde formulario real, guardado simulado,
+ficha nueva, borrador completo y escritorio/móvil, con conexiones bloqueadas.
+No se pulsa aprobar ni se guardan citas. Sintaxis y diferencias comprobadas.
+
+Preparado, sin publicar, en ramas separadas fix/planning-stage-imoove-tail.
+Esta corrección requiere autorización expresa para su publicación según las
+normas del espacio; las publicaciones anteriores no incluyen este candidato.
+Caché preparada: stageImoove=20261202 y planning-preferences.js?v=2.
+Sin cambios de servidor, permisos, dominios, comunicaciones ni registros reales.

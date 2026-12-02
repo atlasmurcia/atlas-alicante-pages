@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><script src="./planning-preferences.js?v=1"></script><script src="./aftercare-planning.js?v=5"></script><script src="pump-planning.js?v=2"></script><script src="./planning-commit.js?v=3"></script>
+<meta charset="utf-8"><script src="./planning-preferences.js?v=2"></script><script src="./aftercare-planning.js?v=5"></script><script src="pump-planning.js?v=2"></script><script src="./planning-commit.js?v=3"></script>
 <script src="./appointment-record-kind.js?v=1"></script><script src="./care-finance-model.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ATLAS · Agenda multipaciente funcional</title>
@@ -3044,9 +3044,9 @@ window.sendPaymentDocumentsAutomatically=function(paymentId,patientName){central
  function defMachineMissing(candidate){return (candidate.services||[candidate.therapy]).some(service=>{const machine=planDefinition(service).equipment;return !!machine&&!equipment.includes(machine)})}
  function candidateScore(candidate,p,patient,planned){const rows=samePatientDay(patient,candidate.date,planned),preferred=mins((p.availabilityMode==='dates'?p.availabilityDates?.find(x=>x.date===candidate.date)?.from:p.weeklyWindows?.find(x=>Number(x.day)===new Date(candidate.date+'T12:00:00').getDay())?.from)||p.time||'10:00'),start=mins(candidate.time),dayPenalty=rows.length?0:100000,wait=planWaitStatsForPlan([...rows,candidate],p),assigned=planSelectedProfessional(candidate.services||[candidate.therapy],p),mainPenalty=candidate.professional&&assigned&&candidate.professional!==assigned?300:0;return dayPenalty+wait.minutes*1000+wait.gaps*100+Math.abs(start-preferred)+mainPenalty}
  function planEquipmentBusy(candidate){const machines=(candidate.resources||[candidate.resource]).filter(r=>equipment.includes(r));return machines.length&&planAppointmentPool([],candidate.date).some(row=>{if(row===candidate||row.id===candidate.id||row.status==='Cancelada'||row.date!==candidate.date)return false;const shared=(row.resources||[row.resource]).filter(r=>machines.includes(r));return shared.some(resource=>{const turnover=resource==='MBST OSTEOSPIN'?0:Number(alicanteEquipmentConfig[resource]?.buffer??planningRules.equipmentTurnover);return mins(candidate.time)<mins(row.time)+Number(row.duration||30)+turnover&&mins(row.time)<mins(candidate.time)+candidate.duration+turnover})})}
- function findPlanGroupOptions(group,p,patient,planned,lastByService,maxOptions=1){
- if(group.some(task=>task.blocked))return maxOptions===1?null:[];const earliest=group.reduce((date,task)=>{const last=planMbst(task.service)||task.pumpCourseId?null:lastByService[task.service],next=last?planAddDays(last,Math.max(0,planDefinition(task.service).minGapDays)):p.startDate;return next>date?next:date},p.startDate||currentDate),total=group.reduce((sum,task)=>sum+taskDuration(task),0),choiceSets=group.map(task=>(planDefinition(task.service).needsProfessional||task.combined)?planQualified(task,p):['']);if(choiceSets.some(set=>!set.length))return maxOptions===1?null:[];const assignments=choiceSets.reduce((all,set)=>all.flatMap(prefix=>set.map(value=>[...prefix,value])),[[]]),options=[];let best=null;
- for(let offset=0;offset<180;offset++){const date=planAddDays(earliest,offset),windows=planWindows(p,date);if(!windows.length||!group.every(task=>recurrenceOkay(task,date,patient,planned,p)))continue;if(total<=15&&!samePatientDay(patient,date,planned).some(row=>!atlasIsNonClinicalContactAppointment(row)))continue;
+ function findPlanGroupOptions(group,p,patient,planned,lastByService,maxOptions=1,onlyDate=''){
+ if(group.some(task=>task.blocked))return maxOptions===1?null:[];const earliest=onlyDate||group.reduce((date,task)=>{const last=planMbst(task.service)||task.pumpCourseId?null:lastByService[task.service],next=last?planAddDays(last,Math.max(0,planDefinition(task.service).minGapDays)):p.startDate;return next>date?next:date},p.startDate||currentDate),total=group.reduce((sum,task)=>sum+taskDuration(task),0),choiceSets=group.map(task=>(planDefinition(task.service).needsProfessional||task.combined)?planQualified(task,p):['']);if(choiceSets.some(set=>!set.length))return maxOptions===1?null:[];const assignments=choiceSets.reduce((all,set)=>all.flatMap(prefix=>set.map(value=>[...prefix,value])),[[]]),options=[];let best=null;
+ for(let offset=0;offset<(onlyDate?1:180);offset++){const date=planAddDays(earliest,offset),windows=planWindows(p,date);if(!windows.length||!group.every(task=>recurrenceOkay(task,date,patient,planned,p)))continue;if(total<=15&&!samePatientDay(patient,date,planned).some(row=>!atlasIsNonClinicalContactAppointment(row)))continue;
  for(const [from,to] of windows)for(let start=Math.ceil(from/planningRules.slot)*planningRules.slot;start+total<=to;start+=planningRules.slot)for(const professionals of assignments){const temporary=[],waitRows=[];let waitCursor=start;for(const task of group){waitRows.push({therapy:task.service,services:task.services||[task.service],date,time:timeStr(waitCursor),duration:taskDuration(task)});waitCursor+=taskDuration(task)}let cursor=start,okay=true;try{for(let taskIndex=0;taskIndex<group.length;taskIndex++){const task=group[taskIndex],professional=professionals[taskIndex];if(!respectsClinicalOrder(task,date,cursor,patient,planned,p,waitRows)){okay=false;break}const candidate=makePlanCandidate(task,p,patient,date,cursor,professional,planned.length+temporary.length);if(!candidate.resource||(defMachineMissing(candidate))||planAppointmentPool([...planned,...temporary]).some(row=>row.status!=='Cancelada'&&samePatientAppointment(candidate,row)&&row.date===date&&intervalsOverlap(candidate.time,candidate.duration,row.time,row.duration))){okay=false;break}appointments.push(candidate);temporary.push(candidate);if(planEquipmentBusy(candidate)||planProfessionalBusy(candidate)||conflictsFor(candidate,candidate.id).length||blockFor(candidate)||!appointmentWithinAllTherapistSchedules(candidate).ok){okay=false;break}cursor+=candidate.duration}
  }finally{if(temporary.length)appointments.splice(appointments.length-temporary.length,temporary.length)}
  if(okay){const score=offset*200000+temporary.reduce((sum,candidate)=>sum+candidateScore(candidate,p,patient,[...planned,...temporary.filter(other=>other!==candidate)]),0),option={rows:temporary.map(row=>({...row,services:[...row.services],resources:[...row.resources],therapists:{...row.therapists},history:[...row.history]})),score};if(!best||score<best.score)best=option;if(maxOptions>1)options.push(option)}}
@@ -3071,7 +3071,44 @@ window.sendPaymentDocumentsAutomatically=function(paymentId,patientName){central
   const flexible=attempt(tasks,true),best=flexible.skipped.length<preserved.skipped.length?flexible:preserved;
   return best.skipped.length<preferred.skipped.length?best:preferred;
  }
- function schedulePlanningTasks(tasks,p,patient){const regular=schedulePlanningTasksBase(tasks,p,patient),preferences=window.atlasPlanningPreferences;if(!regular.skipped.length||!preferences||!preferences.compile(p,'alicante').alternatives.size)return regular;const alternative=schedulePlanningTasksBase(tasks,{...p,useAlternativeAvailability:true},patient);return alternative.skipped.length<regular.skipped.length?alternative:regular;}
+ function repairPlanGroupOnDay(group,p,patient,planned,date){return findPlanGroupOptions(group,p,patient,planned,{},1,date);}
+ // A short iMoove must share a visit. If the weekly visit was taken by flexible
+ // equipment, retry that proposed visit within its own week with the chosen staff.
+ // Existing appointments, MBST, pumps and professional sessions never move here.
+ function repairPendingImoove(result,tasks,p,patient){
+  const standalone=task=>(task.services||[task.service]).length===1&&canonicalPlanService(task.service)==='iMoove',pending=tasks.filter(task=>standalone(task)&&!task.blocked).slice(result.created.filter(row=>standalone({service:row.therapy,services:row.services})).length);
+  if(!pending.length||!result.skipped.includes('iMoove'))return result;
+  const movable=row=>row.status==='Pendiente'&&(!row.aftercarePhase||row.aftercarePhase==='original')&&!row.professional&&!row.pumpCourseId&&!row.forced&&!row.manualDate&&!row.manuallyFixed&&!row.lockedDate&&(row.services||[row.therapy]).every(service=>['SIS','Magnetophysio','VACU'].includes(canonicalPlanService(service)));
+  let created=[...result.created],repaired=0;
+  for(const task of pending){let accepted=null;
+   const beforeIssues=new Set(window.atlasPlanningPreferences?.audit(p,created,'alicante')||[]);
+   for(const day of [...new Set(created.filter(movable).map(row=>row.date))].sort()){
+    const donor=created.filter(row=>row.date===day);
+    if(!donor.length||!donor.every(movable)||samePatientDay(patient,day,created).some(row=>!donor.includes(row)))continue;
+    donor.sort((a,b)=>a.time.localeCompare(b.time));const kept=created.filter(row=>!donor.includes(row)),equipmentTasks=donor.map(row=>({service:row.therapy,services:[...row.services],duration:row.duration,repairSource:row})),week=planMonday(day),dates=[day,...Array.from({length:7},(_,i)=>planAddDays(week,i)).filter(date=>date!==day&&date>=(p.startDate||currentDate))];
+    for(const date of dates){if(!planWindows(p,date).length)continue;
+     for(let position=0;position<=equipmentTasks.length;position++){
+      const group=[...equipmentTasks];group.splice(position,0,task);
+      const placed=repairPlanGroupOnDay(group,p,patient,kept,date);if(!placed)continue;
+      const rows=placed.map((row,i)=>group[i].repairSource?{...row,id:group[i].repairSource.id,aftercareOriginKey:group[i].repairSource.aftercareOriginKey}:{...row,id:'plan-'+p.id+'-imoove-repair-'+repaired+'-'+date+'-'+row.time,aftercareOriginKey:'origin-imoove-repair-'+repaired}),next=[...kept,...rows];
+      // Moving equipment can alter its distance to both earlier and later sessions.
+      if(!next.every(row=>recurrenceOkay({...row,service:row.therapy},row.date,patient,next.filter(other=>other!==row),p)))continue;
+      if((window.atlasPlanningPreferences?.audit(p,next,'alicante')||[]).some(issue=>!beforeIssues.has(issue)))continue;
+      accepted=next;break;
+     }
+     if(accepted)break;
+    }
+    if(accepted)break;
+   }
+   if(!accepted)break;created=accepted;repaired++;
+  }
+  if(!repaired)return result;
+  const skipped=[...result.skipped];for(let i=0;i<repaired;i++)skipped.splice(skipped.indexOf('iMoove'),1);
+  const remaining=skipped.filter(service=>service==='iMoove').length,skippedReasons=result.skippedReasons.filter(reason=>!reason.startsWith('iMoove:'));
+  if(remaining)skippedReasons.push('iMoove: '+remaining+' sesiones sin hueco compatible con las visitas, profesional y equipo elegidos.');
+  return {...result,created,skipped,skippedReasons};
+ }
+ function schedulePlanningTasks(tasks,p,patient){const regular=repairPendingImoove(schedulePlanningTasksBase(tasks,p,patient),tasks,p,patient),preferences=window.atlasPlanningPreferences;if(!regular.skipped.length||!preferences||!preferences.compile(p,'alicante').alternatives.size)return regular;const alternative=repairPendingImoove(schedulePlanningTasksBase(tasks,{...p,useAlternativeAvailability:true},patient),tasks,{...p,useAlternativeAvailability:true},patient);return alternative.skipped.length<regular.skipped.length?alternative:regular;}
  // Convierte una planificación calculada en un borrador revisable. La agenda solo cambia después de la aprobación expresa.
  let pendingPlanningDraft=null;
  const planDraftEsc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
