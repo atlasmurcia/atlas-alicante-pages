@@ -1,7 +1,7 @@
 // Actual planning and eligibility functions, synthetic configuration and patients only.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),clinic=fs.existsSync(path.join(root,'atlas.html'))?'murcia':'alicante',html=fs.readFileSync(path.join(root,'modules/agenda.html'),'utf8');
-const planner=html.slice(html.indexOf(' const planningRules='),html.indexOf(" window.addEventListener('message',async e=>{const msg=e.data||{};if(msg.type!=='atlas:treatment-plan'"));
+const planner=fs.readFileSync(path.join(root,'modules/planning-preferences.js'),'utf8')+'\n'+html.slice(html.indexOf(' const planningRules='),html.indexOf(" window.addEventListener('message',async e=>{const msg=e.data||{};if(msg.type!=='atlas:treatment-plan'"));
 const apiCode='\nthis.api={buildPlanTasks,schedulePlanningTasks,planningRuleViolations,planningRuleReport,showPlanningDraft,applyPlanningDraft,planQualified,taskDuration,setDraft:d=>pendingPlanningDraft=d};';
 function definition(name){let start=html.indexOf('function '+name+'(');assert(start>=0,name);if(html.slice(start-6,start)==='async ')start-=6;for(let end=html.indexOf('}',start);end>=0;end=html.indexOf('}',end+1)){const code=html.slice(start,end+1);try{new vm.Script('('+code+')');return code}catch{}}throw Error(name)}
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),mins=t=>Number(t.split(':')[0])*60+Number(t.split(':')[1]),timeStr=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),overlap=(a,d,b,e)=>mins(a)<mins(b)+e&&mins(b)<mins(a)+d;

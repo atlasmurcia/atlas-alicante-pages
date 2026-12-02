@@ -1,0 +1,49 @@
+PROFESIONALES E INDICACIONES DE PLANIFICACIÓN — preparado el 02/12/2026
+
+El profesional de valoración y las preferencias administrativas de la ficha
+no determinan quién tratará al paciente. Mandan las selecciones de Planificar
+sesiones. La actualización de la lista conserva la selección; si desaparece
+un profesional, queda marcado como no disponible sin sustituirlo. Un plan
+nuevo requiere elección explícita. Al reabrir se recuperan los profesionales,
+fecha de inicio, hora, notas y opciones del plan guardado.
+
+La ficha confirma que el servidor devuelve profesionales y notas antes de
+continuar. Alicante conserva también la modalidad manual combinada/separada.
+
+El nuevo módulo planning-preferences.js aplica los límites de disponibilidad
+al cálculo y a la validación del borrador: franjas, días excluidos, fechas,
+horarios distintos, máximo diario, disponibilidad intensiva y alternativas
+concretas. La alternativa se intenta solo si el horario normal no completa
+la propuesta. Las notas no reconocidas requieren concretarse; no se omiten
+silenciosamente ni se interpretan mediante servicios externos.
+
+Frecuencia por etapas: los controles permiten indicar las primeras semanas,
+días semanales iniciales y días posteriores. También se reconoce la indicación
+«las tres primeras semanas fueran citas 3 veces por semana y después un solo
+día a la semana». Las semanas son las del calendario, de lunes a domingo,
+contando desde la semana de inicio. Se cuentan días de visita del tratamiento
+original, no el número de terapias del mismo día ni los seguimientos derivados.
+Si la pauta no encaja con disponibilidad, competencias o reglas clínicas,
+queda un borrador incompleto sin aprobación. No se inventan tratamientos para
+rellenar visitas. Texto y campos contradictorios requieren corregirse.
+
+Se conservan los parámetros locales. Murcia admite la opción MBST tres sesiones
+en dos días con separación mínima de cuatro horas. Alicante mantiene su regla
+de tres días distintos y explica la incompatibilidad de esa opción. Las reglas
+profesionales y de equipos no se relajan. La continuidad flexible con PhysicalM
+y ondas, las exclusiones del seguimiento y la duración iMoove local se conservan.
+
+Pruebas: planning-preferences.cjs (21 Murcia, 22 Alicante) y
+planning-preferences-browser.cjs, exclusivamente datos ficticios. El navegador
+bloquea conexiones externas. Se verifica formulario real, actualización de
+profesionales, guardado simulado, ficha nueva, datos recuperados y borrador de
+24 sesiones en 15 días: 3 días semanales durante tres semanas y 1 día semanal
+después. Escritorio y móvil. No se aprueba ni se guardan citas.
+Se repiten las regresiones de FLEX, bomba, profesionales, seguimientos,
+reactivaciones, iMoove y continuidad flexible: 17 suites en ambas clínicas.
+Las correcciones anteriores de MBST FLEX y datos de bomba permanecen incluidas.
+
+Caché: planChoices=20261202 en Agenda/Ficha; planning-preferences.js?v=1.
+Preparado en la misma rama fix/planning-flex-pump. Sin publicar ni fusionar,
+pendiente de autorización expresa. Sin lecturas ni escrituras de pacientes
+reales, citas, permisos, servidor o comunicaciones.
