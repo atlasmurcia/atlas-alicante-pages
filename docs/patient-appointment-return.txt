@@ -1,0 +1,19 @@
+REGRESO AL LISTADO DE CITAS EN ALICANTE
+
+Desde Ficha > Agenda, al cerrar la edición, anulación o reprogramación de una
+cita se regresa a la pestaña Agenda de la misma ficha y se recargan sus citas.
+Los filtros existentes se conservan. Volver sin guardar también regresa.
+Las operaciones iniciadas en la agenda general mantienen su navegación.
+
+La ficha ya envía returnToFicha; faltaba el receptor de Agenda presente en
+Murcia. atlas-return-to-ficha-v1 observa modalBack y cancelBack, espera a su
+cierre y solicita appointments:listForPatient. Conserva la identidad y filtra
+las filas del paciente. Solo acepta mensajes del contenedor y descarta recargas
+antiguas cuando recibe otra navegación. Si falla la lectura, usa la lista local.
+No cambia las funciones de escritura, permisos, servidor ni comunicaciones.
+
+Validado con patient-appointment-return.cjs (Chrome aislado y red bloqueada),
+patient-appointment-filter-persistence.cjs, patient-appointment-list-actions.cjs,
+appointment-reschedule.cjs y cancellation-reason-visibility.cjs. Datos ficticios.
+187 scripts con sintaxis correcta. No probado con registros clínicos reales.
+Publicación autorizada por Gely el 03/12/2026, solo Alicante y sin citas reales.
