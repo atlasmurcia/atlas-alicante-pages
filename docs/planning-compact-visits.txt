@@ -1,0 +1,57 @@
+AGRUPACIÓN DE VISITAS CORTAS — 03/12/2026
+
+El cálculo anterior terminaba al asignar todas las sesiones y podía conservar
+visitas de un solo equipo de 30 minutos aunque otra agrupación fuese compatible.
+El mensaje general no explicaba esta limitación.
+
+Se revisa el borrador completo antes de calcular sus seguimientos. Se intenta:
+- Unir una visita corta con otra propuesta o una cita ya guardada del paciente.
+- Completar una visita corta con un equipo flexible de otro día, sin dejar
+  otra visita corta a cambio.
+- Reordenar los equipos flexibles del día receptor si hace falta.
+- Reunir dos visitas cortas en otro día compatible de su misma semana.
+
+Solo se recolocan sesiones originales propuestas de SIS, Magnetophysio y VACU;
+en Murcia se admite también PhysicalM estático. No se incorpora PhysicalM a
+Alicante. Se mantienen los bloques y parámetros propios de cada clínica.
+No se mueven citas guardadas, propuestas con profesional, MBST, bombas,
+seguimientos, reactivaciones, fechas fijadas ni citas forzadas.
+
+Cada recolocación conserva identidad, servicios, cantidad, duración, recursos,
+zona, profesional y observaciones. Se vuelven a comprobar la disponibilidad,
+los conflictos, cierres, separaciones a sesiones anteriores Y posteriores,
+secuencia, esperas, límites diarios/semanales y reglas del plan completo.
+La frecuencia por etapas conserva los días de asistencia de cada semana.
+Las sesiones pendientes o los borradores incompatibles no se ocultan mediante
+reagrupación. Alicante conserva su flujo de planificación parcial.
+
+La búsqueda prioriza visitas ya previstas y después permite un día común en
+la misma semana. Puede aprovechar citas guardadas hasta una semana después
+del final original, siempre dentro de la disponibilidad y los intervalos.
+Cada cambio debe reducir visitas de media hora o desplazamientos. No se
+crean tratamientos, se duplican sesiones ni se rellenan días por obligación.
+No se promete una optimización global ni se eliminan visitas cortas necesarias.
+
+Si quedan visitas de media hora, el borrador muestra un aviso destacado con
+sus fechas y las incluye en el informe para recepción. Una visita necesaria
+no bloquea por sí sola la aprobación. Si no se pudo revisar la agrupación,
+el aviso lo dice; ya no se presenta la asignación completa como garantía de
+un calendario bien agrupado.
+
+Validación: tests/planning-compact-visits.cjs y su prueba de pantalla con
+Chrome y conexiones bloqueadas, además de las regresiones de planificación,
+MBST, bombas, profesionales, modalidades manuales, etapas y seguimientos.
+Todos los pacientes, reservas, horarios y casos de prueba son ficticios.
+No se aprueban planes ni se crean citas en producción.
+
+Estado: preparado en la rama fix/planning-compact-visits, sin publicar.
+Para usarlo en las clínicas hace falta publicar este candidato concreto.
+Después de publicar: guardar pendientes, cerrar borradores anteriores sin
+aplicar, recargar ATLAS y generar una nueva propuesta para revisión.
+No se recalculan ni modifican automáticamente agendas existentes.
+
+PUBLICACIÓN AUTORIZADA — 03/12/2026
+Gely solicita publicar esta mejora en Murcia y Alicante y comprobar ambas
+sin añadir citas reales. Sustituye el estado pendiente de autorización de
+este candidato. Integración sobre main actual, conservando las correcciones
+anteriores y los parámetros locales. Pruebas exclusivamente ficticias.
