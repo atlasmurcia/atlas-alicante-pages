@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><script src="./planning-preferences.js?v=1"></script><script src="./aftercare-planning.js?v=5"></script><script src="pump-planning.js?v=2"></script><script src="./planning-commit.js?v=3"></script>
+<meta charset="utf-8"><script src="./planning-preferences.js?v=2"></script><script src="./aftercare-planning.js?v=5"></script><script src="pump-planning.js?v=2"></script><script src="./planning-commit.js?v=3"></script>
 <script src="./appointment-record-kind.js?v=1"></script><script src="./care-finance-model.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ATLAS · Agenda multipaciente funcional</title>
@@ -3111,7 +3111,44 @@ window.sendPaymentDocumentsAutomatically=function(paymentId,patientName){central
   const faults=r=>r.skipped.length+planningRuleViolations({...r,plan:p,patient}).length;
   return faults(result)<faults(original)?result:original;
  }
- function schedulePlanningTasks(tasks,p,patient){const regular=retryConstrainedPlanning(tasks,p,patient,schedulePlanningTasksBase(tasks,p,patient)),preferences=window.atlasPlanningPreferences;if(!regular.skipped.length||!preferences||!preferences.compile(p,'alicante').alternatives.size)return regular;const alternativePlan={...p,useAlternativeAvailability:true},alternative=retryConstrainedPlanning(tasks,alternativePlan,patient,schedulePlanningTasksBase(tasks,alternativePlan,patient));const score=(result,plan)=>result.skipped.length+planningRuleViolations({...result,plan,patient}).length;return score(alternative,alternativePlan)<score(regular,p)?alternative:regular;}
+ function repairPlanGroupOnDay(group,p,patient,planned,date){return findPlanGroupOptions(group,{...p,planningExactDate:date},patient,planned,{},1);}
+ // A short iMoove must share a visit. If the weekly visit was taken by flexible
+ // equipment, retry that proposed visit within its own week with the chosen staff.
+ // Existing appointments, MBST, pumps and professional sessions never move here.
+ function repairPendingImoove(result,tasks,p,patient){
+  const standalone=task=>(task.services||[task.service]).length===1&&canonicalPlanService(task.service)==='iMoove',pending=tasks.filter(task=>standalone(task)&&!task.blocked).slice(result.created.filter(row=>standalone({service:row.therapy,services:row.services})).length);
+  if(!pending.length||!result.skipped.includes('iMoove'))return result;
+  const movable=row=>row.status==='Pendiente'&&(!row.aftercarePhase||row.aftercarePhase==='original')&&!row.professional&&!row.pumpCourseId&&!row.forced&&!row.manualDate&&!row.manuallyFixed&&!row.lockedDate&&(row.services||[row.therapy]).every(service=>['SIS','Magnetophysio','VACU'].includes(canonicalPlanService(service)));
+  let created=[...result.created],repaired=0;
+  for(const task of pending){let accepted=null;
+   const beforeIssues=new Set(window.atlasPlanningPreferences?.audit(p,created,'alicante')||[]);
+   for(const day of [...new Set(created.filter(movable).map(row=>row.date))].sort()){
+    const donor=created.filter(row=>row.date===day);
+    if(!donor.length||!donor.every(movable)||samePatientDay(patient,day,created).some(row=>!donor.includes(row)))continue;
+    donor.sort((a,b)=>a.time.localeCompare(b.time));const kept=created.filter(row=>!donor.includes(row)),equipmentTasks=donor.map(row=>({service:row.therapy,services:[...row.services],duration:row.duration,repairSource:row})),week=planMonday(day),dates=[day,...Array.from({length:7},(_,i)=>planAddDays(week,i)).filter(date=>date!==day&&date>=(p.startDate||currentDate))];
+    for(const date of dates){if(!planWindows(p,date).length)continue;
+     for(let position=0;position<=equipmentTasks.length;position++){
+      const group=[...equipmentTasks];group.splice(position,0,task);
+      const placed=repairPlanGroupOnDay(group,p,patient,kept,date);if(!placed)continue;
+      const rows=placed.map((row,i)=>group[i].repairSource?{...row,id:group[i].repairSource.id,aftercareOriginKey:group[i].repairSource.aftercareOriginKey}:{...row,id:'plan-'+p.id+'-imoove-repair-'+repaired+'-'+date+'-'+row.time,aftercareOriginKey:'origin-imoove-repair-'+repaired}),next=[...kept,...rows];
+      // Moving equipment can alter its distance to both earlier and later sessions.
+      if(!next.every(row=>recurrenceOkay({...row,service:row.therapy},row.date,patient,next.filter(other=>other!==row),p)))continue;
+      if((window.atlasPlanningPreferences?.audit(p,next,'alicante')||[]).some(issue=>!beforeIssues.has(issue)))continue;
+      accepted=next;break;
+     }
+     if(accepted)break;
+    }
+    if(accepted)break;
+   }
+   if(!accepted)break;created=accepted;repaired++;
+  }
+  if(!repaired)return result;
+  const skipped=[...result.skipped];for(let i=0;i<repaired;i++)skipped.splice(skipped.indexOf('iMoove'),1);
+  const remaining=skipped.filter(service=>service==='iMoove').length,skippedReasons=result.skippedReasons.filter(reason=>!reason.startsWith('iMoove:'));
+  if(remaining)skippedReasons.push('iMoove: '+remaining+' sesiones sin hueco compatible con las visitas, profesional y equipo elegidos.');
+  return {...result,created,skipped,skippedReasons};
+ }
+ function schedulePlanningTasks(tasks,p,patient){const attempt=plan=>repairPendingImoove(retryConstrainedPlanning(tasks,plan,patient,schedulePlanningTasksBase(tasks,plan,patient)),tasks,plan,patient),regular=attempt(p),preferences=window.atlasPlanningPreferences;if(!regular.skipped.length||!preferences||!preferences.compile(p,'alicante').alternatives.size)return regular;const alternativePlan={...p,useAlternativeAvailability:true},alternative=attempt(alternativePlan),score=(result,plan)=>result.skipped.length+planningRuleViolations({...result,plan,patient}).length;return score(alternative,alternativePlan)<score(regular,p)?alternative:regular;}
  // Convierte una planificación calculada en un borrador revisable. La agenda solo cambia después de la aprobación expresa.
  let pendingPlanningDraft=null;
  const planDraftEsc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
