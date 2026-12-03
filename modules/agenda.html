@@ -723,7 +723,7 @@ function renderServiceChecks(){
 }
 function buildMultiSelectors(){
  renderServiceChecks();
- const checks=`<label><input type="checkbox" value="*"><b>Toda la clínica</b></label>`+resources.map(r=>`<label><input type="checkbox" value="${r}">${r}</label>`).join('');
+ const blockResources=[...new Set([...resources,'Rafael Gomis Sala'])].filter(r=>r!=='Andrés Neptali Torres Sancho');\n const checks=`<label><input type="checkbox" value="*"><b>Toda la clínica</b></label>`+blockResources.map(r=>`<label><input type="checkbox" value="${r}">${r}</label>`).join('');
  document.getElementById('mResourcesOptions').innerHTML='';document.getElementById('blockResources').innerHTML=checks;
 }
 function checkedValues(selector){return [...document.querySelectorAll(selector+':checked')].map(x=>x.value)}
