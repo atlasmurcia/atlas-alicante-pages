@@ -1,0 +1,10 @@
+SEGUIMIENTO PRESENCIAL: VALIDACIÓN DE HORARIO
+
+La revisión del borrador comprueba que las citas month1 caben completas en
+el horario de todos los profesionales asignados, antes de filtrar las sesiones
+originales. Se aplica al plan completo y al añadir solo seguimientos.
+Se conservan los turnos, aperturas/cierres puntuales y la comprobación final
+de disponibilidad. No se modifican citas existentes ni se recalculan planes
+automáticamente. Pruebas exclusivamente ficticias y sin conexiones clínicas:
+node tests/planning-followup-hours.cjs
+node tests/planning-followup-hours-browser.cjs
