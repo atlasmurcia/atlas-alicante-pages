@@ -1,0 +1,20 @@
+ALICANTE — incorporación de Rafael Gomis Sala, diciembre de 2026
+
+Desde el 9/12: columna después de Enrique y antes de MBST. El horario y las
+terapias autorizadas se conservan en la configuración central del profesional.
+Competencias equivalentes a Teresa; horario e identidad independientes.
+
+Del 9 al 20/12 inclusive solo se admiten citas manuales. Las búsquedas pueden
+ofrecer desde hoy citas para el 21/12 en adelante. El corte se compara con el
+día de la cita, no con el día de consulta. Generación, aprobación y optimización
+de propuestas, buscador y reservas automáticas de WhatsApp respetan el corte.
+
+La activación del acceso se completa en la siguiente apertura autenticada de
+Dirección en Alicante, mediante manage-atlas-user con sus controles existentes.
+Se copian exactamente los permisos de la pertenencia activa de Teresa y se
+exige cambiar la contraseña al primer acceso. La contraseña temporal aparece
+una sola vez en pantalla; no se guarda en el navegador. Si la cuenta ya existe
+y está activa, no se modifica ni se restablece su contraseña.
+La cuenta se administra después desde Trabajadores y accesos.
+El correo, las contraseñas y los permisos personales no forman parte del código
+público. Las pruebas utilizan pacientes ficticios y no guardan citas reales.
