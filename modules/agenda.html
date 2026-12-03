@@ -6760,7 +6760,49 @@ window.addEventListener('message',event=>{if(event.data?.type!=='atlas:open-qual
 <script src="./appointment-service-keyboard.js?v=1"></script>
 <script src="./cancellation-reception-ui.js?v=1"></script>
 <script src="./patient-payment-highlight.js?v=2"></script><script src="./aftercare-review.js?v=1"></script>
-<script src="./team-goals-panel.js?v=10"></script></body></html>
+<script src="./team-goals-panel.js?v=10"></script><script id="atlas-return-to-ficha-v1">
+// Igual que en Murcia: volver al listado de la ficha al terminar la edición de una cita.
+(()=>{
+ let pending=null;
+ window.addEventListener('message',event=>{
+  const m=event.data||{};
+  if(event.source!==parent||!['atlasAlicante:show-patient','atlas:new-appointment'].includes(m.type))return;
+  pending=m.returnToFicha&&m.patient&&(m.appointmentAction||m.type==='atlas:new-appointment')
+   ?{patient:{...m.patient},at:Date.now(),loading:false}:null;
+ });
+ async function backToFicha(target){
+  if(pending!==target||target.loading)return;
+  if(Date.now()-target.at>=30*60000){pending=null;return}
+  target.loading=true;
+  const patient=target.patient;
+  let list=appointments.filter(a=>atlasPatientMatches(a,patient));
+  if(patient.remoteId&&typeof window.atlasCentralRequest==='function'){
+   try{
+    const rows=await window.atlasCentralRequest('appointments:listForPatient',{patientId:patient.remoteId,all:true});
+    list=(rows||[]).map(window.atlasCentralAppointmentFromRow).filter(a=>atlasPatientMatches(a,patient));
+   }catch(error){console.warn('No se pudo recargar el historial de citas del paciente',error)}
+  }
+  if(pending!==target)return;
+  pending=null;
+  document.getElementById('drawer')?.classList.remove('open');
+  document.getElementById('drawerBackdrop')?.classList.remove('open');
+  parent.postMessage({type:'atlas:patient-selected',openFicha:true,patient,appointments:list,targetPanel:'agenda'},'*');
+ }
+ const watch=id=>{
+  const el=document.getElementById(id);if(!el)return;
+  let wasOpen=el.classList.contains('open');
+  new MutationObserver(()=>{
+   const open=el.classList.contains('open');
+   if(wasOpen&&!open&&pending){const target=pending;setTimeout(()=>{
+    if(pending===target&&!document.querySelector('#modalBack.open,#cancelBack.open'))backToFicha(target);
+   },500)}
+   wasOpen=open;
+  }).observe(el,{attributes:true,attributeFilter:['class']});
+ };
+ ['modalBack','cancelBack'].forEach(watch);
+})();
+</script>
+</body></html>
 
 
 
