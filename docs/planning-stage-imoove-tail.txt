@@ -42,3 +42,13 @@ Esta corrección requiere autorización expresa para su publicación según las
 normas del espacio; las publicaciones anteriores no incluyen este candidato.
 Caché preparada: stageImoove=20261202 y planning-preferences.js?v=2.
 Sin cambios de servidor, permisos, dominios, comunicaciones ni registros reales.
+
+PUBLICACIÓN AUTORIZADA — 03/12/2026
+Gely solicita publicar la pauta completa y la última iMoove en Murcia y
+Alicante y comprobar ambas sin añadir citas reales. Se integra sobre main
+actual conservando DPA, bombas, MBST, límites semanales y reglas locales.
+La reparación de iMoove se ejecuta después de buscar los cursos restrictivos.
+En Alicante se conserva la búsqueda de fecha exacta y el máximo semanal;
+la búsqueda actual ya resuelve el ejemplo original, y una prueba adicional
+fuerza una última iMoove pendiente para comprobar su recuperación.
+Sin cambios de servidor, permisos, comunicaciones o registros reales.
