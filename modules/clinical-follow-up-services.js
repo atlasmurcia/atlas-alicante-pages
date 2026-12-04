@@ -13,7 +13,8 @@ function registerAlicanteClinicalFollowUpServices(){
   alicanteTherapyResources[name]=eligible;
   alicanteTherapyProfessionals[name]=eligible;
  });
-}(()=>{
+} (()=>{
+
  if(window.atlasClinicalFollowUpsV137||typeof therapies==='undefined'||typeof professionals==='undefined')return;
  const followUps=[
   {name:'Seguimiento readaptación',competency:'readaptación'},
