@@ -1,10 +1,10 @@
 (()=>{
- if(window.atlasClinicalFollowUpsV137||typeof therapies==='undefined'||typeof professionals==='undefined')return;
- const followUps=[
-  {name:'Seguimiento readaptación',competency:'readaptación'},
-  {name:'Seguimiento presencial',competency:'fisioterapia'}
- ];
- const configure=()=>{
+ if(window.atlasClinicalFollowUpsV137||typeof renderServiceChecks!=='function')return;
+ function registerAlicanteClinicalFollowUpServices(){
+  const followUps=[
+   {name:'Seguimiento readaptación',competency:'readaptación'},
+   {name:'Seguimiento presencial',competency:'fisioterapia'}
+  ];
   followUps.forEach(({name,competency})=>{
    if(!therapies.includes(name))therapies.push(name);
    const eligible=professionals.filter(professional=>(professionalCompetencies[professional]||[]).includes(competency));
@@ -15,10 +15,12 @@
    alicanteTherapyResources[name]=eligible;
    alicanteTherapyProfessionals[name]=eligible;
   });
-  renderServiceChecks();
+ }
+ const baseRenderServiceChecks=renderServiceChecks;
+ renderServiceChecks=function(){
+  registerAlicanteClinicalFollowUpServices();
+  return baseRenderServiceChecks();
  };
- const baseApply=applyRuntimeSettings;
- applyRuntimeSettings=function(...args){const result=baseApply.apply(this,args);configure();return result};
- configure();
+ renderServiceChecks();
  window.atlasClinicalFollowUpsV137=true;
 })();
