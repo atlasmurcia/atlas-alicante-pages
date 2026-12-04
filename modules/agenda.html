@@ -4951,7 +4951,8 @@ function calculate(){
 
  function professionalAvailabilityForService(professional,service){
   const date=document.getElementById('mDate').value||currentDate,start=document.getElementById('mTime').value||'09:00';
-  const manualDuration=document.getElementById('mDuration')?.dataset.atlasManualDuration==='true';\n  const duration=manualDuration?Number(document.getElementById('mDuration').value||0):(therapyProfessionalDurations[service]??Number(document.getElementById('mDuration').value||0));
+  const manualDuration=document.getElementById('mDuration')?.dataset.atlasManualDuration==='true';
+  const duration=manualDuration?Number(document.getElementById('mDuration').value||0):(therapyProfessionalDurations[service]??Number(document.getElementById('mDuration').value||0));
   const startMinutes=mins(start),endMinutes=startMinutes+duration;
   const inShift=professionalIntervalsForDate(professional,date).some(([from,to])=>startMinutes>=from&&endMinutes<=to);
   if(!inShift)return {available:false,reason:'fuera de horario'};
@@ -4980,7 +4981,8 @@ function calculate(){
    if(lockedProfessionalContext&&primaryService)options=options.filter(option=>option.professional===lockedProfessionalContext);
    options.sort((a,b)=>Number(b.available)-Number(a.available)||a.professional.localeCompare(b.professional,'es'));
    const requested=assignments[service]||previous[service]||(primaryService?lockedProfessionalContext:'')||'',chosen=chooseTherapistForService(options,requested);
-   const manualDuration=document.getElementById('mDuration')?.dataset.atlasManualDuration==='true';\n  const duration=manualDuration?Number(document.getElementById('mDuration').value||0):(therapyProfessionalDurations[service]??Number(document.getElementById('mDuration').value||0));
+   const manualDuration=document.getElementById('mDuration')?.dataset.atlasManualDuration==='true';
+  const duration=manualDuration?Number(document.getElementById('mDuration').value||0):(therapyProfessionalDurations[service]??Number(document.getElementById('mDuration').value||0));
    const availableCount=options.filter(option=>option.available).length,availabilityText=availableCount?availableCount+' terapeuta(s) disponible(s)':options.length?'No hay terapeuta libre; puedes elegir uno y confirmar el solapamiento':'No hay terapeutas configurados para este servicio';
    return `<label class="therapist-row"><span><b>${service}</b><br><span class="atlas-therapist-availability">${availabilityText} · ${duration>0?'reserva de '+duration+' min':'no bloquea la agenda del fisio'}</span></span><select data-service="${service}"><option value="">Seleccionar terapeuta</option>${options.map(option=>`<option value="${option.professional}" ${option.professional===chosen?'selected':''}>${option.professional} · ${option.reason}</option>`).join('')}</select></label>`;
   }).join('');
