@@ -10,10 +10,10 @@ async function race(html,patched){
  const sandbox={patientMaster:[A,B],patientByCode:code=>[A,B].find(p=>p.code===code),appointments:[appointment(A),appointment(B),{...appointment(B),id:'same-code-wrong-id',patientCode:A.code}],parent:{postMessage:m=>messages.push(m)},window:{atlasCentralRequest:()=>new Promise(resolve=>jobs.push(resolve)),atlasCentralAppointmentFromRow:x=>x},normalizeSearch:s=>String(s||'').toLowerCase(),console};
  vm.createContext(sandbox);vm.runInContext((patched?matcher(html)+'let atlasPatientRecordRequest=0;':'')+opening(html),sandbox);
  const first=sandbox.openPatientRecord(A.code),second=sandbox.openPatientRecord(B.code);
- if(patched){assert.equal(messages.filter(m=>m.type==='atlas:patient-selected').at(-1).patient.remoteId,B.remoteId);assert.equal(messages[0].appointments.length,1);}
+ if(patched){assert.equal(messages.filter(m=>m.type==='atlas:patient-selected').length,0);}
  jobs[1]([appointment(B)]);await second;jobs[0]([appointment(A)]);await first;
  const selected=messages.filter(m=>m.type==='atlas:patient-selected');
- if(patched){assert.equal(selected.at(-1).patient.remoteId,B.remoteId);assert.equal(selected.length,2);assert.equal(messages.filter(m=>m.type==='atlas:patient-appointments-loaded').length,1);}
+ if(patched){assert.equal(selected.at(-1).patient.remoteId,B.remoteId);assert.equal(selected.length,1);assert.equal(selected[0].appointments.length,1);assert.equal(messages.filter(m=>m.type==='atlas:patient-appointments-loaded').length,0);}
  else assert.equal(selected.at(-1).patient.remoteId,A.remoteId,'Baseline reproduces the wrong record after reversed responses');
 }
 (async()=>{

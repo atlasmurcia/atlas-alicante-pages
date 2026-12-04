@@ -1152,16 +1152,23 @@ let atlasPatientRecordRequest=0;
 async function openPatientRecord(code,targetPanel=''){
  const p=patientByCode(code);if(!p)return;
  const requestId='patient-record-'+(++atlasPatientRecordRequest);
- const patient={...p},patientAppointments=appointments.filter(a=>atlasPatientMatches(a,patient));
- // Select immediately. History arriving later must never navigate to its patient.
- parent.postMessage({type:'atlas:patient-selected',openFicha:true,patient,appointments:patientAppointments,targetPanel,recordRequestId:requestId},'*');
- if(!p.remoteId||typeof window.atlasCentralRequest!=='function')return;
+ const patient={...p};
+ let patientAppointments=appointments.filter(a=>atlasPatientMatches(a,patient));
+ // Do not open the ficha with the agenda's limited in-memory window. The
+ // complete server history must be the initial dataset shown by the filters.
+ if(!p.remoteId||typeof window.atlasCentralRequest!=='function'){
+  parent.postMessage({type:'atlas:patient-selected',openFicha:true,patient,appointments:patientAppointments,targetPanel,recordRequestId:requestId},'*');
+  return;
+ }
  try{
   const rows=await window.atlasCentralRequest('appointments:listForPatient',{patientId:p.remoteId,all:true});
   if(requestId!=='patient-record-'+atlasPatientRecordRequest)return;
-  const loaded=(rows||[]).map(window.atlasCentralAppointmentFromRow).filter(a=>atlasPatientMatches(a,patient));
-  parent.postMessage({type:'atlas:patient-appointments-loaded',patient,appointments:loaded,recordRequestId:requestId},'*');
- }catch(error){console.warn('No se pudo cargar el historial completo de citas; se conserva la ficha seleccionada.',error)}
+  patientAppointments=(rows||[]).map(window.atlasCentralAppointmentFromRow).filter(a=>atlasPatientMatches(a,patient));
+ }catch(error){
+  console.warn('No se pudo cargar el historial completo de citas; se muestra la ventana local.',error);
+ }
+ if(requestId!=='patient-record-'+atlasPatientRecordRequest)return;
+ parent.postMessage({type:'atlas:patient-selected',openFicha:true,patient,appointments:patientAppointments,targetPanel,recordRequestId:requestId},'*')
 }
 function persistCustomPatients(){localStorage.setItem('atlasAlicanteCustomPatients_V1',JSON.stringify(customPatients))}
 function updateNewPatientPhotoPreview(){const preview=document.getElementById('npPhotoPreview'),placeholder=document.getElementById('npPhotoPlaceholder'),remove=document.getElementById('npPhotoRemove');if(validPatientPhoto(newPatientPhotoData)){preview.src=newPatientPhotoData;preview.hidden=false;preview.style.display='block';placeholder.style.display='none';remove.classList.remove('hidden')}else{preview.removeAttribute('src');preview.hidden=true;preview.style.display='none';placeholder.style.display='grid';remove.classList.add('hidden')}}
