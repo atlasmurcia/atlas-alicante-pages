@@ -1,0 +1,29 @@
+Alicante: guardado de presupuestos durante la carga inicial (09/12/2026)
+
+Fallo reproducido con datos sintéticos
+persistBudgets guardaba en la caché del equipo y retornaba sin enviar cuando
+loadedPatientId todavía no coincidía con el paciente actual. Una carga lenta,
+fallida o bloqueada por la edición dejaba Guardar sin envío central. La pantalla
+podía mostrar el presupuesto en un equipo sin que estuviese disponible en otro.
+Esto identifica un fallo del código, no confirma el estado de un registro real
+ni los permisos efectivos de una persona concreta en el servidor.
+
+Cambio
+Guardar encola expresamente el presupuesto seleccionado incluso si no terminó
+la primera lectura. Las persistencias automáticas previas a la lectura siguen
+sin reenviar otros presupuestos de la caché. Si la conexión central aún no está
+lista, el envío espera su aviso de disponibilidad. Los errores se muestran con
+su causa y permiten volver a pulsar Guardar. Se conserva el control existente
+de concurrencia, la cola de recuperación y la actualización entre equipos.
+Funciona con todos los estados, presupuestos sin conceptos y productos.
+La URL de ficha lleva budgetSave=20261209 para renovar la caché al desplegar.
+
+Validación
+node tests/budget-refresh.cjs: 20 escenarios sintéticos y sintaxis de scripts.
+Incluye Guardar durante lectura inicial, producto de 69,50, disponibilidad
+central tardía en los cinco estados y reintento tras error de lectura/escritura.
+La prueba visual budget-refresh-screen.cjs no pudo arrancar: falta el ejecutable
+real de Chromium en este entorno. No se conectaron pruebas a producción.
+No se han modificado datos reales, roles, permisos ni funciones SQL.
+La recuperación del presupuesto existente requiere abrirlo y Guardar tras
+publicar; esta propuesta no confirma que ya esté registrado en el servidor.
