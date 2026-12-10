@@ -79,7 +79,8 @@ begin
      end
    having count(distinct pr.user_id)=1
   ) presenter on true
-  where b.total>1300 and b.net_paid>=b.total
+  where b.total>=1300
+    and (coalesce(b.metadata->>'periodic_cash','')='true' or b.net_paid>=b.total)
  )
  insert into public.objective_notifications
   (organization_id,clinic_id,recipient_user_id,kind,period,title,body,payload,dedupe_key)
@@ -95,5 +96,5 @@ begin
 
  return jsonb_build_object('period',v_period,'values',v_values,'targets',v_targets,
   'settings',jsonb_build_object('sound_key',v_settings.sound_key,'hourly_frequency_minutes',v_settings.hourly_frequency_minutes,'opening_hours',v_settings.opening_hours),
-  'notifications',(select coalesce(jsonb_agg(n order by n.created_at),'[]'::jsonb) from public.objective_notifications n where n.recipient_user_id=(select auth.uid()) and n.acknowledged_at is null));
+  'notifications',(select coalesce(jsonb_agg(n order by n.created_at),'[]'::jsonb) from public.objective_notifications n where n.recipient_user_id=(select auth.uid()) and n.acknowledged_at is null and n.kind<>'personal_sale'));
 end $function$;
