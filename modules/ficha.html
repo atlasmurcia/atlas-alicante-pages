@@ -399,7 +399,25 @@ function loadAdministrativeData(){const a=patientRecord.administrative||{},el=id
 const clinicalProfessionalSelects=['patientOwner','clinicalOwner','transcriptionProfessional','evolutionProfessional','clinicalDocProfessional','testProfessional'];
 function setClinicalProfessionals(names){const clean=[...new Set((names||[]).map(x=>String(x).trim()).filter(Boolean))];if(!clean.length)return;clinicalProfessionalSelects.forEach(id=>{const select=document.getElementById(id);if(!select)return;const current=select.value;select.innerHTML=clean.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');if(clean.includes(current))select.value=current});}
 function setBudgetProfessionals(names){const clean=[...new Set((names||[]).map(x=>String(x).trim()).filter(Boolean))];if(!clean.length)return;['bValuationProfessional','bReadaptProfessional'].forEach(id=>{const select=document.getElementById(id);if(!select)return;const current=select.value;select.innerHTML='<option value="">Seleccionar profesional</option>'+clean.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');if(current){if(!clean.includes(current))select.add(new Option(current,current));select.value=current}})}
-async function loadBudgetPresenters(){try{const directory=await parent.atlasObjectiveDirectory?.()||[],allowed=directory.filter(person=>['reception','assistant'].includes(String(person.role||'').toLowerCase())),select=document.getElementById('bBudgetPresenter');if(!select)return;const current=select.value;select.innerHTML='<option value="">Seleccionar recepción / auxiliar</option>'+allowed.map(person=>`<option value="${escapeHtml(person.userId)}">${escapeHtml(person.name)}</option>`).join('');if(current)select.value=current}catch(error){console.warn('No se pudo cargar el equipo de presupuestos',error)}}
+async function loadBudgetPresenters(){
+ try{
+  const directory=await parent.atlasObjectiveDirectory?.()||[];
+  if(!directory.length)return;
+  const select=document.getElementById('bBudgetPresenter');
+  if(!select)return;
+  const previous=select.selectedOptions[0];
+  const allowed=directory.filter(person=>['reception','assistant','gestión'].includes(String(person.role||'').trim().toLowerCase()));
+  select.replaceChildren(new Option('Seleccionar recepción / auxiliar',''));
+  for(const person of allowed)select.add(new Option(person.name,person.userId));
+  if(previous?.value){
+   if(![...select.options].some(option=>option.value===previous.value))select.add(previous);
+   select.value=previous.value;
+  }
+ }catch(error){console.warn('No se pudo cargar el equipo de presupuestos',error)}
+}
+window.addEventListener('message',event=>{
+ if(event.source===parent&&event.data?.type==='atlas:central-ready')loadBudgetPresenters();
+});
 window.addEventListener('message',e=>{const msg=e.data||{};if(msg.type==='atlas:professionals')setClinicalProfessionals(msg.professionals)});
 window.addEventListener('message',e=>{if(e.data?.type==='atlas:professionals')setBudgetProfessionals(e.data.professionals)});
 loadBudgetPresenters();
