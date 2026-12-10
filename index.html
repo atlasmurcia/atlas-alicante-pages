@@ -49,7 +49,7 @@ let atlasVisibleModule='';
 // Recarga del guardado completo independiente de otras versiones de módulos.
 atlasModulePaths.agenda+='&planningCommit=20261119&patientIdentity=20261120&aftercare=20261120&reactivationCards=20261120&reactivationWeek=20261120&aftercareAvailability=20261120b';atlasModulePaths.ficha+='&aftercare=20261120&reactivationCards=20261120&reactivationWeek=20261120';
 atlasModulePaths.ficha+='&patientIdentity=20261120';
-atlasModulePaths.agenda+='&appointmentCopies=20261120';
+atlasModulePaths.agenda+='&appointmentCopies=20261120&settingsCache=20261210';
 function notifyAtlasModuleVisibility(){
  const agendaVisible=['agenda','configuration','split'].includes(atlasVisibleModule);
  if(atlasLoadedModules.has('agenda'))agendaFrame.contentWindow?.postMessage({type:'atlas:module-visibility',visible:agendaVisible},'*');
