@@ -1,0 +1,40 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap');
+/* Presentation only. RRHH typography and evenso palette; sand distinguishes Clínica. */
+:root{--blue:#28576a!important;--blue2:#e8f1f3!important;--accent:#285a68!important;--ink:#1d4653!important;--text:#2c424a!important;--muted:#607780!important;--line:#deded6!important;--bg:#f4efe6!important;--panel:#fff!important;--evenso-sand:#f4efe6}
+html body{font-family:'DM Sans',system-ui,-apple-system,sans-serif!important;color:var(--text)!important;background:var(--evenso-sand)!important}
+button,.btn,input,select,textarea{font-family:inherit!important}
+h1,h2,h3,h4,.brand{font-family:Manrope,system-ui,sans-serif!important;letter-spacing:-.025em}
+.brand{color:#1d4653!important}.brand b,.brand span{color:#28576a!important}
+button,.btn{border-radius:10px!important;transition:background .15s,border-color .15s,box-shadow .15s!important}
+button:hover,.btn:hover{transform:none!important;box-shadow:0 3px 10px #19343e12}
+.primary,.btn.primary,button.primary{background:#28576a!important;border-color:#28576a!important;color:#fff!important}
+.primary:hover,.btn.primary:hover,button.primary:hover{background:#1d4559!important;border-color:#1d4559!important}
+input,select,textarea{border-color:#ccdce0!important;border-radius:9px!important}
+input:focus,select:focus,textarea:focus{outline:2px solid #91bdc7!important;outline-offset:1px;border-color:#719aa7!important}
+button:focus-visible,a:focus-visible{outline:3px solid #91bdc7!important;outline-offset:3px}
+.card,.modal,.workspace,.marketing-section,.statistics-section,.cfg-card,.cfg-section,.topbar{border-color:#deded6!important;box-shadow:0 3px 14px #19343e09!important}
+.card,.modal,.marketing-section,.statistics-section,.cfg-card,.topbar{border-radius:15px!important}
+body>header,header.top,.topbar{background:#fffdf9!important;border-bottom-color:#deded6!important}
+aside,.side{background:linear-gradient(155deg,#19343e,#121f24)!important;border-color:#29434c!important;color:#e4eff3!important}
+aside .nav,.side .nav{color:#bfd1d7!important;font-weight:550!important}
+aside .nav:hover,.side .nav:hover{background:#2a4d5a!important;color:#fff!important}
+aside .nav.active,aside .nav.on,.side .nav.active,.side .nav.on{background:#bedde1!important;color:#1c4656!important;box-shadow:none!important;font-weight:750!important}
+aside h2,.side h2{color:#e4eff3!important}
+.fisiosport-side-brand{border-bottom-color:#365863!important;padding:12px 10px 20px!important}
+.fisiosport-side-brand .fisiosport-wordmark,.fisiosport-side-brand .atlas-center-logo{display:none!important}
+.fisiosport-side-brand small{color:#a6c8cf!important;font-size:12px!important;letter-spacing:2px!important;margin-top:8px!important}
+.evenso-clinic-logo{display:block;width:178px;max-width:100%;height:auto;object-fit:contain}
+.fisiosport-login-brand{background:#19343e;border-radius:12px;padding:4px 18px;margin:12px 0 18px!important}
+.fisiosport-login-brand .evenso-clinic-logo{width:205px;margin:auto}
+.atlas-login{background:radial-gradient(circle at 85% 15%,#dce9e9,transparent 35%),linear-gradient(145deg,#f9f6f0,#eee5d7)!important}
+.atlas-login-card{border:1px solid #dcd7cc!important;border-top:5px solid #28576a!important;box-shadow:0 24px 70px #19343e20!important}
+.atlas-login-logo{color:#1d4653!important}.atlas-login-logo span{color:#28576a!important}
+.atlas-login-card button{background:#28576a!important;border-color:#28576a!important}
+.atlas-userbar{background:#19343e!important;border-color:#365863!important}
+.callout{background:#edf4f5!important;border-color:#cedfe3!important}
+.tab.active{background:#e8f1f3!important;color:#28576a!important;border-bottom-color:#28576a!important}
+.patients-table th,.cash-table th,.cfg-table th,.calendar .head{background:#edf3f3!important;color:#34535f!important}
+/* Keep appointment/status colours: they carry clinical meaning. */
+#teamGoalsLive{background:linear-gradient(110deg,#19343e,#28576a)!important;font-family:'DM Sans',system-ui,sans-serif!important}
+.tg-score-tab{background:#28576a!important}
+@media print{html body{background:#fff!important}.evenso-clinic-logo{max-width:160px}}
