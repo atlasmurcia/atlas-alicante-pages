@@ -1,22 +1,22 @@
 @font-face{font-family:'PP Fragment';src:url('./fonts/PPFragment-SansRegular.otf') format('opentype');font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:'PP Fragment';src:url('./fonts/PPFragment-SansLight.otf') format('opentype');font-weight:300;font-style:normal;font-display:swap}
 /* Presentation only. RRHH typography and evenso palette; sand distinguishes Clínica. */
-:root{--blue:#28576a!important;--blue2:#e8f1f3!important;--accent:#285a68!important;--ink:#1d4653!important;--text:#2c424a!important;--muted:#607780!important;--line:#deded6!important;--bg:#f4efe6!important;--panel:#fff!important;--evenso-sand:#f4efe6}
+:root{--blue:#26505e!important;--blue2:#e8f1f3!important;--accent:#26505e!important;--ink:#1d4653!important;--text:#2c424a!important;--muted:#607780!important;--line:#deded6!important;--bg:#f4efe6!important;--panel:#fff!important;--evenso-sand:#f4efe6}
 html body{font-family:'PP Fragment',system-ui,-apple-system,sans-serif!important;color:var(--text)!important;background:var(--evenso-sand)!important}
 button,.btn,input,select,textarea{font-family:inherit!important}
 h1,h2,h3,h4,.brand{font-family:'PP Fragment',system-ui,sans-serif!important;letter-spacing:-.025em}
-.brand{color:#1d4653!important}.brand b,.brand span{color:#28576a!important}
+.brand{color:#1d4653!important}.brand b,.brand span{color:#26505e!important}
 button,.btn{border-radius:10px!important;transition:background .15s,border-color .15s,box-shadow .15s!important}
 button:hover,.btn:hover{transform:none!important;box-shadow:0 3px 10px #19343e12}
-.primary,.btn.primary,button.primary{background:#28576a!important;border-color:#28576a!important;color:#fff!important}
-.primary:hover,.btn.primary:hover,button.primary:hover{background:#1d4559!important;border-color:#1d4559!important}
+.primary,.btn.primary,button.primary{background:#26505e!important;border-color:#26505e!important;color:#fff!important}
+.primary:hover,.btn.primary:hover,button.primary:hover{background:#26505e!important;border-color:#26505e!important}
 input,select,textarea{border-color:#ccdce0!important;border-radius:9px!important}
 input:focus,select:focus,textarea:focus{outline:2px solid #91bdc7!important;outline-offset:1px;border-color:#719aa7!important}
 button:focus-visible,a:focus-visible{outline:3px solid #91bdc7!important;outline-offset:3px}
 .card,.modal,.workspace,.marketing-section,.statistics-section,.cfg-card,.cfg-section,.topbar{border-color:#deded6!important;box-shadow:0 3px 14px #19343e09!important}
 .card,.modal,.marketing-section,.statistics-section,.cfg-card,.topbar{border-radius:15px!important}
 body>header,header.top,.topbar{background:#fffdf9!important;border-bottom-color:#deded6!important}
-aside,.side{background:linear-gradient(155deg,#19343e,#121f24)!important;border-color:#29434c!important;color:#e4eff3!important}
+aside,.side{background:#26505e!important;border-color:#29434c!important;color:#e4eff3!important}
 aside .nav,.side .nav{color:#bfd1d7!important;font-weight:550!important}
 aside .nav:hover,.side .nav:hover{background:#2a4d5a!important;color:#fff!important}
 aside .nav.active,aside .nav.on,.side .nav.active,.side .nav.on{background:#bedde1!important;color:#1c4656!important;box-shadow:none!important;font-weight:750!important}
@@ -25,28 +25,28 @@ aside h2,.side h2{color:#e4eff3!important}
 .fisiosport-side-brand .fisiosport-wordmark,.fisiosport-side-brand .atlas-center-logo{display:none!important}
 .fisiosport-side-brand small{color:#a6c8cf!important;font-size:12px!important;letter-spacing:2px!important;margin-top:8px!important}
 .evenso-clinic-logo{display:block;width:178px;max-width:100%;height:auto;object-fit:contain}
-.fisiosport-login-brand{background:#19343e;border-radius:12px;padding:4px 18px;margin:12px 0 18px!important}
+.fisiosport-login-brand{background:#26505e;border-radius:12px;padding:4px 18px;margin:12px 0 18px!important}
 .fisiosport-login-brand .evenso-clinic-logo{width:205px;margin:auto}
 .atlas-login{background:radial-gradient(circle at 85% 15%,#dce9e9,transparent 35%),linear-gradient(145deg,#f9f6f0,#eee5d7)!important}
-.atlas-login-card{border:1px solid #dcd7cc!important;border-top:5px solid #28576a!important;box-shadow:0 24px 70px #19343e20!important}
-.atlas-login-logo{color:#1d4653!important}.atlas-login-logo span{color:#28576a!important}
-.atlas-login-card button{background:#28576a!important;border-color:#28576a!important}
-.atlas-userbar{background:#19343e!important;border-color:#365863!important}
+.atlas-login-card{border:1px solid #dcd7cc!important;border-top:5px solid #26505e!important;box-shadow:0 24px 70px #19343e20!important}
+.atlas-login-logo{color:#1d4653!important}.atlas-login-logo span{color:#26505e!important}
+.atlas-login-card button{background:#26505e!important;border-color:#26505e!important}
+.atlas-userbar{background:#26505e!important;border-color:#365863!important}
 .callout{background:#edf4f5!important;border-color:#cedfe3!important}
-.tab.active{background:#e8f1f3!important;color:#28576a!important;border-bottom-color:#28576a!important}
+.tab.active{background:#e8f1f3!important;color:#26505e!important;border-bottom-color:#26505e!important}
 .patients-table th,.cash-table th,.cfg-table th,.calendar .head{background:#edf3f3!important;color:#34535f!important}
 /* Keep appointment/status colours: they carry clinical meaning. */
-#teamGoalsLive{background:linear-gradient(110deg,#19343e,#28576a)!important;font-family:'PP Fragment',system-ui,sans-serif!important}
-.tg-score-tab{background:#28576a!important}
+#teamGoalsLive{background:#26505e!important;font-family:'PP Fragment',system-ui,sans-serif!important}
+.tg-score-tab{background:#26505e!important}
 @media print{html body{background:#fff!important}.evenso-clinic-logo{max-width:160px}}
 
-/* Menú principal: Cuarzo Hielo (#b6dbe1), Azul Abisal (#26505e) y Obsidiana (#152023), carta evenso. */
-.layout>aside:has(.fisiosport-side-brand){background:#b6dbe1!important;border-color:#26505e!important;color:#152023!important;scrollbar-color:#26505e #b6dbe1}
+/* Menú principal Oro Ámbar y selección Azul Abisal; Obsidiana solo en texto, carta evenso. */
+.layout>aside:has(.fisiosport-side-brand){background:#aa8863!important;border-color:#26505e!important;color:#152023!important;scrollbar-color:#26505e #aa8863}
 .layout>aside:has(.fisiosport-side-brand) .nav{color:#152023!important}
 .layout>aside:has(.fisiosport-side-brand) .nav:hover{background:#ffffff80!important;color:#152023!important}
 .layout>aside:has(.fisiosport-side-brand) .nav.active,.layout>aside:has(.fisiosport-side-brand) .nav.on{background:#26505e!important;color:#fff!important}
 .layout>aside:has(.fisiosport-side-brand) .fisiosport-side-brand{background:#26505e!important;border-color:#26505e!important;border-radius:12px}
-.layout>aside:has(.fisiosport-side-brand) .fisiosport-side-brand small{color:#b6dbe1!important}
+.layout>aside:has(.fisiosport-side-brand) .fisiosport-side-brand small{color:#fff!important}
 .layout>aside:has(.fisiosport-side-brand) #sideToggle{background:#fff!important;border-color:#26505e!important;color:#152023!important}
 
 /* Tipografía evenso suministrada por la clínica; conservar las fuentes de iconos y código. */
