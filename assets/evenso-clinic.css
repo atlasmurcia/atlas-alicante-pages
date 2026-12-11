@@ -40,14 +40,14 @@ aside h2,.side h2{color:#e4eff3!important}
 .tg-score-tab{background:#26505e!important}
 @media print{html body{background:#fff!important}.evenso-clinic-logo{max-width:160px}}
 
-/* Menú principal Oro Ámbar y selección Azul Abisal; Obsidiana solo en texto, carta evenso. */
-.layout>aside:has(.fisiosport-side-brand){background:#aa8863!important;border-color:#26505e!important;color:#152023!important;scrollbar-color:#26505e #aa8863}
-.layout>aside:has(.fisiosport-side-brand) .nav{color:#152023!important}
-.layout>aside:has(.fisiosport-side-brand) .nav:hover{background:#ffffff80!important;color:#152023!important}
-.layout>aside:has(.fisiosport-side-brand) .nav.active,.layout>aside:has(.fisiosport-side-brand) .nav.on{background:#26505e!important;color:#fff!important}
+/* Menú principal Azul Abisal; selección Cuarzo Hielo, carta evenso. */
+.layout>aside:has(.fisiosport-side-brand){background:#26505e!important;border-color:#26505e!important;color:#fff!important;scrollbar-color:#b6dbe1 #26505e}
+.layout>aside:has(.fisiosport-side-brand) .nav{color:#fff!important}
+.layout>aside:has(.fisiosport-side-brand) .nav:hover{background:#ffffff22!important;color:#fff!important}
+.layout>aside:has(.fisiosport-side-brand) .nav.active,.layout>aside:has(.fisiosport-side-brand) .nav.on{background:#b6dbe1!important;color:#26505e!important}
 .layout>aside:has(.fisiosport-side-brand) .fisiosport-side-brand{background:#26505e!important;border-color:#26505e!important;border-radius:12px}
 .layout>aside:has(.fisiosport-side-brand) .fisiosport-side-brand small{color:#fff!important}
-.layout>aside:has(.fisiosport-side-brand) #sideToggle{background:#fff!important;border-color:#26505e!important;color:#152023!important}
+.layout>aside:has(.fisiosport-side-brand) #sideToggle{background:#fff!important;border-color:#26505e!important;color:#26505e!important}
 
 /* Tipografía evenso suministrada por la clínica; conservar las fuentes de iconos y código. */
 html body :is(button,input,select,textarea,h1,h2,h3,h4,label,p,span,div,section,article,aside,nav,header,footer,main,table,td,th,a,small,strong,b,summary){font-family:'PP Fragment',system-ui,-apple-system,sans-serif!important}
