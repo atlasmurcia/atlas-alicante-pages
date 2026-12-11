@@ -138,6 +138,7 @@ header{height:58px!important;background:#fff!important;border-bottom:1px solid #
 .modalback.open{overflow-y:auto;overscroll-behavior:contain;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
 .modal{max-height:calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;overscroll-behavior:contain;scrollbar-gutter:stable}
 </style><script src="appointment-reschedule.js?v=1"></script>
+<link rel="stylesheet" href="../assets/evenso-clinic.css?v=20261211">
 </head>
 <body><script>window.ATLAS_CHILD_CENTRAL_CONTEXT=null;window.addEventListener("message",function(event){if(event.data&&event.data.type==="atlas:central-ready")window.ATLAS_CHILD_CENTRAL_CONTEXT=event.data});</script>
 <header>
@@ -147,7 +148,7 @@ header{height:58px!important;background:#fff!important;border-bottom:1px solid #
 </header>
 
 <div class="layout">
-<aside><div class="fisiosport-side-brand"><div class="fisiosport-wordmark"><span>fisio</span>Sport</div><small>ATLAS ALICANTE</small></div>
+<aside><div class="fisiosport-side-brand"><img class="evenso-clinic-logo" src="../assets/evenso-logo.png" alt="evenso"><div class="fisiosport-wordmark"><span>fisio</span>Sport</div><small>ATLAS ALICANTE</small></div>
   <div class="nav active">▣ Agenda</div><a class="nav" id="patientsNav" href="#patientsBack" onclick="window.atlasOpenPatientList?window.atlasOpenPatientList():openPatients()">👥 Pacientes</a><div class="nav" id="captureNav">🎯 Captación</div><div class="nav" id="administrativeNav">🗂 Área administrativa</div><div class="nav" id="processesNav">⚡ Procesos <span id="processDueBadge">0</span></div>
   <div class="nav" id="cashNav">💶 Caja</div><div class="nav" id="commissionsNav">⭐ Comisiones</div><div class="nav" id="marketingNav" onclick="atlasOpenMarketingV136()">📣 Marketing</div><div class="nav" id="campaignFunnelNav" style="display:none" onclick="parent.postMessage({type:'atlas:open-module',module:'marketing'},'*')">📊 Embudo de campañas</div><div class="nav" id="whatsappAutomationNav" hidden>💬 Automatismos WhatsApp</div><div class="nav" id="statsNav">📊 Estadísticas</div><div class="nav" id="configurationNav" onclick="window.atlasOpenConfigurationV136()">⚙ Configuración</div>
 </aside>
@@ -6772,7 +6773,7 @@ window.addEventListener('message',event=>{if(event.data?.type!=='atlas:open-qual
 <script src="./appointment-service-keyboard.js?v=1"></script>
 <script src="./cancellation-reception-ui.js?v=1"></script>
 <script src="./patient-payment-highlight.js?v=2"></script><script src="./aftercare-review.js?v=1"></script>
-<script src="./team-goals-panel.js?v=10"></script><script id="atlas-return-to-ficha-v1">
+<script src="./team-goals-panel.js?v=11"></script><script id="atlas-return-to-ficha-v1">
 // Igual que en Murcia: volver al listado de la ficha al terminar la edición de una cita.
 (()=>{
  let pending=null;
