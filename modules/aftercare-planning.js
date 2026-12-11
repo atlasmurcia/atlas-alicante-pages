@@ -42,10 +42,7 @@
   function placeGroup(group,target,key,exact=false){const missing=group.filter(t=>!fixed.some(r=>r.aftercareKey===t.aftercareKey));if(!missing.length)return true;for(let offset=0;offset<(exact?1:84);offset++){const day=addDays(target,offset);if(day<(settings.notBefore||''))continue;const rows=adapter.place(missing,plan,[...base,...placed],day);if(!rows)continue;rows.forEach((row,i)=>{const task=missing[i];Object.assign(row,{aftercarePhase:key,aftercareKey:task.aftercareKey,aftercareVisit:task.aftercareVisit||'',aftercareCardKey:task.aftercareCardKey||'',aftercareCardNumber:task.aftercareCardNumber||0,aftercareSession:task.aftercareSession||0,aftercareTarget:target});row.notes=(key==='reactivation'?'MBST reactivación · Tarjeta '+task.aftercareCardNumber+' · '+task.label+' · Sesión '+task.aftercareSession+'/3':'Seguimiento presencial 1er mes · '+(task.aftercareVisit==='osteo'?'Osteópata asignado · 30 minutos':task.aftercareVisit==='readapt'?'Readaptador asignado · 30 minutos':task.service))+' · '+(row.notes||'');});created.push(...rows);placed.push(...rows);return true}if(exact)return false;pending.push((key==='month1'?'Seguimiento presencial 1er mes: ':'MBST reactivación: ')+missing.map(t=>t.service).join(' + ')+' sin hueco desde '+target+'. Revisa disponibilidad, profesional y equipos.');return false}
   if(o.followups)for(const group of monthTasks(plan,base,clinic,adapter)){const target=addMonths(anchor,1);if(placeGroup(group,target,'month1')||!group.some(t=>t.aftercareVisit==='osteo'))continue;pending.pop();const early=group.filter(t=>norm(t.service)==='sis'||norm(t.service).includes('magneto')),read=group.filter(t=>t.aftercareVisit==='readapt'),manual=group.filter(t=>t.aftercareVisit==='osteo'),others=group.filter(t=>!early.includes(t)&&!read.includes(t)&&!manual.includes(t));for(const chunk of [...early.map(t=>[t]),read,manual,...others.map(t=>[t])])if(chunk.length)placeGroup(chunk,target,'month1');}
   const cardList=selectedCards(plan);
-  if(o.reactivation){if(!cardList.length||!mbstAnchor)pending.push('La reactivación necesita MBST y su última sesión original planificada.');else if(cardList.length>2)pending.push('Más de dos tarjetas MBST: revisar la pauta antes de planificar la reactivación.');else{
-   const mode=plan.availabilityProfile?.twoCardsMode||'not_applicable';
-   if(cardList.length===2&&mode!=='consecutive')pending.push('Para completar las dos tarjetas en una misma semana, selecciona una sesión de cada tarjeta, seguidas el mismo día. Si el paciente no puede, revisa la pauta antes de planificar.');
-   else{
+  if(o.reactivation){if(!cardList.length||!mbstAnchor)pending.push('La reactivación necesita MBST y su última sesión original planificada.');else{
     const target=addMonths(mbstAnchor,6),selectedFixed=fixed.filter(r=>r.aftercarePhase==='reactivation'&&cardList.some(c=>c.key===r.aftercareCardKey)),fixedWeeks=new Set(selectedFixed.filter(active).map(r=>monday(r.date)));
     const canDay=(card,day)=>{const rows=[...selectedFixed,...created].filter(r=>r.aftercarePhase==='reactivation'&&r.aftercareCardKey===card.key&&active(r));return !rows.some(r=>r.date===day)&&rows.filter(r=>monday(r.date)===monday(day)).length<3};
     let complete=false;
@@ -66,7 +63,6 @@
      if(okay)complete=true;else{created.splice(createdBefore);placed.splice(placedBefore);}
     }
     if(!complete)pending.push('No hay una misma semana con hueco para las tres sesiones de cada tarjeta seleccionada. Revisa disponibilidad, equipos y citas protegidas. No se reparten entre semanas.');
-   }
   }}
   return{created,tasks:admin,pending:[...new Set(pending)],anchor,mbstAnchor,cards:cardList};
  }
