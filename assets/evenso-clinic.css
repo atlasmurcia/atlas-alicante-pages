@@ -1,9 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap');
+@font-face{font-family:'PP Fragment';src:url('./fonts/PPFragment-SansRegular.otf') format('opentype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'PP Fragment';src:url('./fonts/PPFragment-SansLight.otf') format('opentype');font-weight:300;font-style:normal;font-display:swap}
 /* Presentation only. RRHH typography and evenso palette; sand distinguishes Clínica. */
 :root{--blue:#28576a!important;--blue2:#e8f1f3!important;--accent:#285a68!important;--ink:#1d4653!important;--text:#2c424a!important;--muted:#607780!important;--line:#deded6!important;--bg:#f4efe6!important;--panel:#fff!important;--evenso-sand:#f4efe6}
-html body{font-family:'DM Sans',system-ui,-apple-system,sans-serif!important;color:var(--text)!important;background:var(--evenso-sand)!important}
+html body{font-family:'PP Fragment',system-ui,-apple-system,sans-serif!important;color:var(--text)!important;background:var(--evenso-sand)!important}
 button,.btn,input,select,textarea{font-family:inherit!important}
-h1,h2,h3,h4,.brand{font-family:Manrope,system-ui,sans-serif!important;letter-spacing:-.025em}
+h1,h2,h3,h4,.brand{font-family:'PP Fragment',system-ui,sans-serif!important;letter-spacing:-.025em}
 .brand{color:#1d4653!important}.brand b,.brand span{color:#28576a!important}
 button,.btn{border-radius:10px!important;transition:background .15s,border-color .15s,box-shadow .15s!important}
 button:hover,.btn:hover{transform:none!important;box-shadow:0 3px 10px #19343e12}
@@ -35,6 +36,19 @@ aside h2,.side h2{color:#e4eff3!important}
 .tab.active{background:#e8f1f3!important;color:#28576a!important;border-bottom-color:#28576a!important}
 .patients-table th,.cash-table th,.cfg-table th,.calendar .head{background:#edf3f3!important;color:#34535f!important}
 /* Keep appointment/status colours: they carry clinical meaning. */
-#teamGoalsLive{background:linear-gradient(110deg,#19343e,#28576a)!important;font-family:'DM Sans',system-ui,sans-serif!important}
+#teamGoalsLive{background:linear-gradient(110deg,#19343e,#28576a)!important;font-family:'PP Fragment',system-ui,sans-serif!important}
 .tg-score-tab{background:#28576a!important}
 @media print{html body{background:#fff!important}.evenso-clinic-logo{max-width:160px}}
+
+/* Menú principal: Cuarzo Hielo (#b6dbe1), Azul Abisal (#26505e) y Obsidiana (#152023), carta evenso. */
+.layout>aside:has(.fisiosport-side-brand){background:#b6dbe1!important;border-color:#26505e!important;color:#152023!important;scrollbar-color:#26505e #b6dbe1}
+.layout>aside:has(.fisiosport-side-brand) .nav{color:#152023!important}
+.layout>aside:has(.fisiosport-side-brand) .nav:hover{background:#ffffff80!important;color:#152023!important}
+.layout>aside:has(.fisiosport-side-brand) .nav.active,.layout>aside:has(.fisiosport-side-brand) .nav.on{background:#26505e!important;color:#fff!important}
+.layout>aside:has(.fisiosport-side-brand) .fisiosport-side-brand{background:#26505e!important;border-color:#26505e!important;border-radius:12px}
+.layout>aside:has(.fisiosport-side-brand) .fisiosport-side-brand small{color:#b6dbe1!important}
+.layout>aside:has(.fisiosport-side-brand) #sideToggle{background:#fff!important;border-color:#26505e!important;color:#152023!important}
+
+/* Tipografía evenso suministrada por la clínica; conservar las fuentes de iconos y código. */
+html body :is(button,input,select,textarea,h1,h2,h3,h4,label,p,span,div,section,article,aside,nav,header,footer,main,table,td,th,a,small,strong,b,summary){font-family:'PP Fragment',system-ui,-apple-system,sans-serif!important}
+html body .muted,html body .patient{font-weight:300!important}
