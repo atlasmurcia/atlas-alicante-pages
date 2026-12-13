@@ -5957,6 +5957,41 @@ function calculate(){
   });
   return lines;
  }
+ function paidStatisticsLines(movements){
+  const amounts=paidServiceLines(movements);
+  const units=[];
+  const append=(movement,service,quantity)=>{
+   if(service&&Number.isFinite(quantity)&&quantity>0)units.push({service,quantity,amount:0,movement});
+  };
+  for(const movement of movements){
+   if(movement.amount<=0||movement.paymentType==='refund')continue;
+   if(movement.budgetId){
+    const budget=movement.budgetQuantities;
+    if(!(Number(budget?.total)>0))continue;
+    const fraction=movement.amount/Number(budget.total);
+    for(const line of budget.budget_lines||[]){
+     if((line.metadata?.line_kind||line.metadata?.kind||'service')!=='service'||!(Number(line.unit_price)>0)||Number(line.discount||0)>=100)continue;
+     append(movement,line.service_name,Number(line.sessions)*fraction);
+    }
+    continue;
+   }
+   if(movement.invoiceLines.length){
+    for(const line of movement.invoiceLines){
+     if(!line||(line.kind||'service')!=='service'||line.statistics_excluded||!(Number(line.statistics_amount??line.amount)>0))continue;
+     const service=String(line.description||line.service||line.name||'').replace(/\s*·\s*\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?\s*$/,'').trim();
+     const isAppointmentLine=movement.saleKind==='appointment'||Boolean(line.appointment_id||line.appointment_local_id);
+     append(movement,service,Number(line.quantity??line.sessions??(isAppointmentLine?1:0)));
+    }
+    continue;
+   }
+   for(const id of new Set(movement.appointmentIds.map(String))){
+    const appointment=appointmentByAnyId(id);
+    if(!appointment)continue;
+    for(const service of new Set(movementServices(movement,appointment)))append(movement,service,1);
+   }
+  }
+  return [...amounts,...units];
+ }
  const appointmentProfessionalsForService=(appointment,service)=>{if(!appointment)return[];const mapped=Object.entries(appointment.therapists||{}).filter(([name])=>norm(name)===norm(service)).map(([,professional])=>professional).filter(Boolean),direct=[appointment.professional,professionals.includes(appointment.resource)?appointment.resource:''].filter(Boolean);return[...new Set([...mapped,...direct])]};
  const patientAppointmentsFor=line=>appointments.filter(appointment=>{const movement=line.movement||{},samePatient=movement.patientCode&&appointment.patientCode?String(movement.patientCode)===String(appointment.patientCode):norm(movement.patient)===norm(appointment.patient);if(!samePatient)return false;return !line.budgetId||String(appointment.budgetId||'')===String(line.budgetId)||!appointment.budgetId});
  function attributionProfessional(line){
@@ -5984,20 +6019,26 @@ function calculate(){
   const unresolved=new Map();
   for(const line of lines){
    const service=statisticsCatalogService(line.service,byName),group=service&&byCategory.get(service.category),row=group?.services.find(item=>norm(item.label)===norm(service.name));
-   if(row){row.count++;row.value=Number((row.value+line.amount).toFixed(2));group.category.count++;group.category.value=Number((group.category.value+line.amount).toFixed(2))}
-   else{const label=String(line.service||'Concepto sin servicio').trim(),item=unresolved.get(label)||{label,count:0,value:0};item.count++;item.value=Number((item.value+line.amount).toFixed(2));unresolved.set(label,item)}
+   const quantity=line.quantity||0;
+   if(row){row.count+=quantity;row.value=Number((row.value+line.amount).toFixed(2));group.category.value=Number((group.category.value+line.amount).toFixed(2))}
+   else{const label=String(line.service||'Concepto sin servicio').trim(),item=unresolved.get(label)||{label,count:0,value:0};item.count+=quantity;item.value=Number((item.value+line.amount).toFixed(2));unresolved.set(label,item)}
   }
+  for(const group of groups){
+   for(const service of group.services)service.count=Number(service.count.toFixed(2));
+   group.category.count=Number(group.services.reduce((sum,service)=>sum+service.count,0).toFixed(2));
+  }
+  for(const item of unresolved.values())item.count=Number(item.count.toFixed(2));
   return{groups,unresolved:[...unresolved.values()],classifiedTotal:Number(groups.reduce((sum,group)=>sum+group.category.value,0).toFixed(2))};
  }
  let statisticsAppointmentRange='',statisticsAppointmentRows=[],statisticsAppointmentError='',statisticsAppointmentSerial=0;
  let statisticsSalesRange='',statisticsSalesRows=[],statisticsSalesError='',statisticsSalesSerial=0;
  const madridStart=date=>{const utc=new Date(date+'T00:00:00Z'),parts=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Madrid',timeZoneName:'shortOffset'}).formatToParts(utc),offset=parts.find(part=>part.type==='timeZoneName')?.value||'GMT+1',match=offset.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/),minutes=match?(match[1]==='+'?1:-1)*(Number(match[2])*60+Number(match[3]||0)):60;return new Date(utc.getTime()-minutes*60000).toISOString()};
  const nextDate=date=>{const value=new Date(date+'T00:00:00Z');value.setUTCDate(value.getUTCDate()+1);return value.toISOString().slice(0,10)};
- const statisticsMovement=row=>{const meta=row.metadata||{},group=Array.isArray(meta.group_appointments)?meta.group_appointments:[],appointmentAmounts={};for(const item of group){if(item.appointment_local_id)appointmentAmounts[String(item.appointment_local_id)]=Number(item.amount||0);if(item.appointment_central_id)appointmentAmounts[String(item.appointment_central_id)]=Number(item.amount||0)}const appointmentIds=(Array.isArray(meta.group_central_appointment_ids)&&meta.group_central_appointment_ids.length?meta.group_central_appointment_ids:Array.isArray(meta.group_appointment_ids)&&meta.group_appointment_ids.length?meta.group_appointment_ids:[row.appointment_id||meta.appointment_local_id]).filter(Boolean);return{id:row.id,centralPaymentId:row.id,date:new Date(row.paid_at).toLocaleDateString('sv-SE',{timeZone:'Europe/Madrid'}),type:'Venta',saleKind:meta.saleKind||meta.sale_kind||meta.kind||(row.budget_id?'budget':'service'),amount:Number(row.amount||0),patient:row.patient||meta.patient_name||'',patientCode:meta.patient_code||'',budgetId:row.budget_id||meta.budget_id||'',appointmentId:row.appointment_id||meta.appointment_local_id||'',appointmentIds,appointmentAmounts,services:Array.isArray(meta.services)?meta.services:[],products:Array.isArray(meta.products)?meta.products:[],invoiceLines:Array.isArray(meta.invoice_lines)?meta.invoice_lines:Array.isArray(row.receipt_lines)?row.receipt_lines:[],resources:Array.isArray(meta.resources)?meta.resources:[],employee:meta.employee||meta.professional||'Usuario actual',status:'completed'}};
+ const statisticsMovement=row=>{const meta=row.metadata||{},group=Array.isArray(meta.group_appointments)?meta.group_appointments:[],appointmentAmounts={};for(const item of group){if(item.appointment_local_id)appointmentAmounts[String(item.appointment_local_id)]=Number(item.amount||0);if(item.appointment_central_id)appointmentAmounts[String(item.appointment_central_id)]=Number(item.amount||0)}const appointmentIds=(Array.isArray(meta.group_central_appointment_ids)&&meta.group_central_appointment_ids.length?meta.group_central_appointment_ids:Array.isArray(meta.group_appointment_ids)&&meta.group_appointment_ids.length?meta.group_appointment_ids:[row.appointment_id||meta.appointment_local_id]).filter(Boolean);return{id:row.id,centralPaymentId:row.id,date:new Date(row.paid_at).toLocaleDateString('sv-SE',{timeZone:'Europe/Madrid'}),type:'Venta',saleKind:meta.saleKind||meta.sale_kind||meta.kind||(row.budget_id?'budget':'service'),amount:Number(row.amount||0),patient:row.patient||meta.patient_name||'',patientCode:meta.patient_code||'',budgetId:row.budget_id||meta.budget_id||'',budgetQuantities:row.budget_quantities||null,paymentType:row.payment_type||'',appointmentId:row.appointment_id||meta.appointment_local_id||'',appointmentIds,appointmentAmounts,services:Array.isArray(meta.services)?meta.services:[],products:Array.isArray(meta.products)?meta.products:[],invoiceLines:Array.isArray(meta.invoice_lines)?meta.invoice_lines:Array.isArray(row.receipt_lines)?row.receipt_lines:[],resources:Array.isArray(meta.resources)?meta.resources:[],employee:meta.employee||meta.professional||'Usuario actual',status:'completed'}};
  async function loadStatisticsSales(start,end){
   const key=start+'|'+end;if(statisticsSalesRange===key)return statisticsSalesRows;
   const serial=++statisticsSalesSerial;statisticsSalesError='';
-  try{const rows=await window.atlasCentralRequest('sales:report',{from:start,to:end});if(serial!==statisticsSalesSerial)return statisticsSalesRows;statisticsSalesRows=(Array.isArray(rows)?rows:[]).map(statisticsMovement);statisticsSalesRange=key;return statisticsSalesRows}
+  try{const rows=await window.atlasCentralRequest('sales:report',{from:start,to:end,includeServiceUnits:true});if(serial!==statisticsSalesSerial)return statisticsSalesRows;statisticsSalesRows=(Array.isArray(rows)?rows:[]).map(statisticsMovement);statisticsSalesRange=key;return statisticsSalesRows}
   catch(error){if(serial===statisticsSalesSerial){statisticsSalesRows=[];statisticsSalesRange='';statisticsSalesError=String(error?.message||'No se pudieron consultar los cobros confirmados.')}return statisticsSalesRows}
  }
  async function loadStatisticsAppointments(start,end){
@@ -6015,7 +6056,7 @@ function calculate(){
   const body=document.getElementById('salesStatsBody');if(!body)return;
   const range=salesStatsRange(),rangeKey=range.start+'|'+range.end,categories=Array.isArray(sales?.categories)?sales.categories:[],services=Array.isArray(sales?.services)?sales.services:[],previous=document.getElementById('statsExtra')?.value||'Todas las categorías',origin=document.getElementById('statsOrigin')?.value||'Todos los cobros',byService=activeStatisticsReport==='Por servicios';
   if(statisticsAppointmentRange!==rangeKey||statisticsSalesRange!==rangeKey){body.innerHTML=statsFilterHtml()+'<div class="statistics-ready"><span class="statistics-icon">⌛</span><h3>Comprobando citas y cobros del periodo…</h3><p>ATLAS está leyendo el mes completo del registro central.</p></div>';await Promise.all([loadStatisticsAppointments(range.start,range.end),loadStatisticsSales(range.start,range.end)]);if(!document.getElementById('salesStatsBody')||salesStatsRange().start!==range.start||salesStatsRange().end!==range.end)return}
-  const selected=categories.includes(previous)?previous:'Todas las categorías',all=paidServiceLines(statisticsSalesRows).filter(line=>origin!=='Presupuestos'||line.movement?.saleKind==='budget'),ordered=configuredSalesHierarchy(all,categories,services);
+  const selected=categories.includes(previous)?previous:'Todas las categorías',all=paidStatisticsLines(statisticsSalesRows).filter(line=>origin!=='Presupuestos'||line.movement?.saleKind==='budget'),ordered=configuredSalesHierarchy(all,categories,services);
   const performed=addPerformedAppointments(ordered.groups,statisticsAppointmentRows,services);
   const groups=selected==='Todas las categorías'?ordered.groups:ordered.groups.filter(group=>group.category.label===selected),classifiedTotal=Number(groups.reduce((sum,group)=>sum+group.category.value,0).toFixed(2)),classifiedCount=groups.reduce((sum,group)=>sum+group.category.count,0),unresolved=selected==='Todas las categorías'?ordered.unresolved:[],unresolvedTotal=Number(unresolved.reduce((sum,row)=>sum+row.value,0).toFixed(2));
   const performedCount=groups.reduce((sum,group)=>sum+group.category.performed,0);
@@ -6023,11 +6064,11 @@ function calculate(){
   const filter=statsFilterHtml('<label class="field">Categoría<select id="statsExtra"><option>Todas las categorías</option>'+categories.map(option).join('')+'</select></label><label class="field">Origen<select id="statsOrigin"><option>Todos los cobros</option><option'+(origin==='Presupuestos'?' selected':'')+'>Presupuestos</option></select></label>');
   const summary='<div class="atlas-stats-period-summary"><div class="atlas-stats-period-kpi"><span>CITAS / SERVICIOS REALIZADOS (AGENDA)</span><b>'+performedCount.toLocaleString('es-ES')+'</b></div><div class="atlas-stats-period-kpi"><span>UNIDADES COBRADAS (VENTAS)</span><b>'+classifiedCount.toLocaleString('es-ES')+'</b></div><div class="atlas-stats-period-kpi"><span>COBROS CLASIFICADOS</span><b>'+money(classifiedTotal)+'</b></div><div class="atlas-stats-period-kpi"><span>PENDIENTE DE CLASIFICAR</span><b>'+money(unresolvedTotal)+'</b></div></div>';
   const percent=value=>classifiedTotal?(value/classifiedTotal*100).toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1})+' %':'0,0 %';
-  const serviceRows=byService?groups.flatMap(({category,services:rows})=>rows.map(service=>'<tr><td>'+hesc(category.label)+'</td><td>'+hesc(service.label)+'</td><td>'+service.performed+'</td><td>'+service.count+'</td><td>'+money(service.value)+'</td><td>'+percent(service.value)+'</td></tr>')).join(''):groups.map(({category,services:rows})=>'<tr class="atlas-stats-category-row"><th scope="row">'+hesc(category.label)+'</th><td>'+category.performed+'</td><td>'+category.count+'</td><td>'+money(category.value)+'</td><td>'+percent(category.value)+'</td></tr>'+rows.map(service=>'<tr><td class="atlas-stats-service-name">'+hesc(service.label)+'</td><td>'+service.performed+'</td><td>'+service.count+'</td><td>'+money(service.value)+'</td><td>'+percent(service.value)+'</td></tr>').join('')).join('');
+  const serviceRows=byService?groups.flatMap(({category,services:rows})=>rows.map(service=>'<tr><td>'+hesc(category.label)+'</td><td>'+hesc(service.label)+'</td><td>'+service.performed+'</td><td>'+(service.count).toLocaleString('es-ES')+'</td><td>'+money(service.value)+'</td><td>'+percent(service.value)+'</td></tr>')).join(''):groups.map(({category,services:rows})=>'<tr class="atlas-stats-category-row"><th scope="row">'+hesc(category.label)+'</th><td>'+category.performed+'</td><td>'+(category.count).toLocaleString('es-ES')+'</td><td>'+money(category.value)+'</td><td>'+percent(category.value)+'</td></tr>'+rows.map(service=>'<tr><td class="atlas-stats-service-name">'+hesc(service.label)+'</td><td>'+service.performed+'</td><td>'+(service.count).toLocaleString('es-ES')+'</td><td>'+money(service.value)+'</td><td>'+percent(service.value)+'</td></tr>').join('')).join('');
   const pending=unresolved.length?'<details class="atlas-stats-accounting-note"><summary>Conceptos sin correspondencia con un servicio configurado · '+unresolved.length+' · '+money(unresolvedTotal)+'</summary><p>Revisa el concepto original antes de asignarlo a una categoría. Estos importes no se reparten por suposición.</p><ul>'+unresolved.map(row=>'<li>'+hesc(row.label)+' · '+row.count+' · '+money(row.value)+'</li>').join('')+'</ul></details>':'';
-  const heads=byService?'<th>Categoría</th><th>Servicio</th><th>Realizados (agenda)</th><th>Cobrados (ventas)</th><th>Importe cobrado</th><th>% clasificado</th>':'<th>Categoría / servicio</th><th>Realizados (agenda)</th><th>Cobrados (ventas)</th><th>Importe cobrado</th><th>% clasificado</th>',totalRow=byService?'<td>TOTAL CLASIFICADO</td><td></td><td>'+performedCount+'</td><td>'+classifiedCount+'</td><td>'+money(classifiedTotal)+'</td><td>'+percent(classifiedTotal)+'</td>':'<td>TOTAL CLASIFICADO</td><td>'+performedCount+'</td><td>'+classifiedCount+'</td><td>'+money(classifiedTotal)+'</td><td>'+percent(classifiedTotal)+'</td>';
+  const heads=byService?'<th>Categoría</th><th>Servicio</th><th>Realizados (agenda)</th><th>Cobrados (ventas)</th><th>Importe cobrado</th><th>% clasificado</th>':'<th>Categoría / servicio</th><th>Realizados (agenda)</th><th>Cobrados (ventas)</th><th>Importe cobrado</th><th>% clasificado</th>',totalRow=byService?'<td>TOTAL CLASIFICADO</td><td></td><td>'+performedCount+'</td><td>'+(classifiedCount).toLocaleString('es-ES')+'</td><td>'+money(classifiedTotal)+'</td><td>'+percent(classifiedTotal)+'</td>':'<td>TOTAL CLASIFICADO</td><td>'+performedCount+'</td><td>'+(classifiedCount).toLocaleString('es-ES')+'</td><td>'+money(classifiedTotal)+'</td><td>'+percent(classifiedTotal)+'</td>';
   const sourceNote=statisticsSalesError?'<div class="atlas-product-warning">No se han podido verificar los cobros en el registro central. No se muestran cifras locales para evitar datos erróneos. '+hesc(statisticsSalesError)+'</div>':statisticsAppointmentError?'<div class="atlas-product-warning">No se pudo consultar todo el registro central; los cobros sí están verificados, pero los realizados pueden estar incompletos. '+hesc(statisticsAppointmentError)+'</div>':'';
-  body.innerHTML=filter+summary+sourceNote+'<div class="atlas-stats-accounting-note">Las dos cifras no representan lo mismo: “Realizados (agenda)” cuenta las citas completadas, estén cobradas o no. “Cobrados (ventas)” e “Importe cobrado” usan exactamente los cobros confirmados que aparecen en Ventas para el mismo periodo. Los productos se excluyen de esta tabla.</div><div class="stats-chart-card"><div class="stats-chart-title">'+(byService?'Actividad e ingresos por servicio':'Actividad e ingresos por categoría y servicio')+'</div><div class="stats-pie-layout">'+statsPieHtml(groups.map(group=>group.category).filter(category=>category.value>0))+'<div style="overflow:auto"><table data-atlas-hierarchy="1" class="atlas-stats-hierarchy"><thead><tr>'+heads+'</tr></thead><tbody>'+serviceRows+'</tbody><tfoot class="atlas-statistics-total"><tr>'+totalRow+'</tr></tfoot></table></div></div></div>'+pending;
+  body.innerHTML=filter+summary+sourceNote+'<div class="atlas-stats-accounting-note">“Realizados” cuenta los servicios completados en Agenda. “Cobrados” suma unidades según el desglose de cada cobro confirmado. En presupuestos, cada abono suma su parte proporcional. Los conceptos sin cantidad acreditada conservan su importe.</div><div class="stats-chart-card"><div class="stats-chart-title">'+(byService?'Actividad e ingresos por servicio':'Actividad e ingresos por categoría y servicio')+'</div><div class="stats-pie-layout">'+statsPieHtml(groups.map(group=>group.category).filter(category=>category.value>0))+'<div style="overflow:auto"><table data-atlas-hierarchy="1" class="atlas-stats-hierarchy"><thead><tr>'+heads+'</tr></thead><tbody>'+serviceRows+'</tbody><tfoot class="atlas-statistics-total"><tr>'+totalRow+'</tr></tfoot></table></div></div></div>'+pending;
   document.getElementById('statsExtra').onchange=renderAccurate;
   document.getElementById('statsOrigin').onchange=renderAccurate;
   statisticsExportRows=[['Categoría','Servicio','Realizados (agenda)','Cobrados (ventas)','Importe cobrado','% clasificado'],...groups.flatMap(group=>[...(byService?[]:[[group.category.label,'',group.category.performed,group.category.count,group.category.value,percent(group.category.value)]]),...group.services.map(service=>[group.category.label,service.label,service.performed,service.count,service.value,percent(service.value)])]),['TOTAL CLASIFICADO','',performedCount,classifiedCount,classifiedTotal,percent(classifiedTotal)],...unresolved.map(row=>['SIN CORRESPONDENCIA',row.label,'',row.count,row.value,''])];

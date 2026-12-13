@@ -50,7 +50,7 @@ let atlasVisibleModule='';
 // Recarga del guardado completo independiente de otras versiones de módulos.
 atlasModulePaths.agenda+='&planningCommit=20261119&patientIdentity=20261120&aftercare=20261120&reactivationCards=20261120&reactivationWeek=20261120&aftercareAvailability=20261120b';atlasModulePaths.ficha+='&aftercare=20261120&reactivationCards=20261120&reactivationWeek=20261120';
 atlasModulePaths.ficha+='&patientIdentity=20261120';
-atlasModulePaths.agenda+='&appointmentCopies=20261120&settingsCache=20261210&paidEquipmentGoals=20261213b';
+atlasModulePaths.agenda+='&appointmentCopies=20261120&settingsCache=20261210&paidEquipmentGoals=20261213b&statisticsUnits=20261213';
 function notifyAtlasModuleVisibility(){
  const agendaVisible=['agenda','configuration','split'].includes(atlasVisibleModule);
  if(atlasLoadedModules.has('agenda'))agendaFrame.contentWindow?.postMessage({type:'atlas:module-visibility',visible:agendaVisible},'*');
@@ -759,14 +759,25 @@ totalsOnly?Promise.resolve({data:[],error:null}):loadAll(()=>db.from('patient_de
         const madridStart=date=>{const utc=new Date(date+'T00:00:00Z'),parts=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Madrid',timeZoneName:'shortOffset'}).formatToParts(utc),offset=parts.find(part=>part.type==='timeZoneName')?.value||'GMT+1',match=offset.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/),minutes=match?(match[1]==='+'?1:-1)*(Number(match[2])*60+Number(match[3]||0)):60;return new Date(utc.getTime()-minutes*60000).toISOString()};
         const next=new Date(to+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);
         const payments=[];let error=null;
-        for(let offset=0;;offset+=500){const page=await db.from('payments').select('id,patient_id,budget_id,appointment_id,amount,method,status,paid_at,receipt_number,metadata').eq('organization_id',context.organizationId).eq('clinic_id',context.clinicId).is('deleted_at',null).eq('status','completed').gte('paid_at',madridStart(from)).lt('paid_at',madridStart(next.toISOString().slice(0,10))).order('paid_at',{ascending:true}).order('id',{ascending:true}).range(offset,offset+499);if(page.error){error=page.error;break}payments.push(...(page.data||[]));if((page.data||[]).length<500)break}
+        for(let offset=0;;offset+=500){const page=await db.from('payments').select('id,patient_id,budget_id,appointment_id,amount,method,payment_type,status,paid_at,receipt_number,metadata').eq('organization_id',context.organizationId).eq('clinic_id',context.clinicId).is('deleted_at',null).eq('status','completed').gte('paid_at',madridStart(from)).lt('paid_at',madridStart(next.toISOString().slice(0,10))).order('paid_at',{ascending:true}).order('id',{ascending:true}).range(offset,offset+499);if(page.error){error=page.error;break}payments.push(...(page.data||[]));if((page.data||[]).length<500)break}
         if(error)result={data:null,error};
         else{
           const ids=[...new Set(payments.map(row=>row.patient_id).filter(Boolean))],paymentIds=payments.map(row=>row.id),patients=[],invoices=[];
+          const countedBudgets=new Map();
+          if(m.payload?.includeServiceUnits===true){
+            const budgetIds=[...new Set(payments.map(row=>row.budget_id).filter(Boolean))];
+            for(let offset=0;offset<budgetIds.length;offset+=50){
+              const page=await db.from('budgets').select('id,total,budget_lines(service_name,sessions,unit_price,discount,metadata)')
+                .eq('organization_id',context.organizationId).eq('clinic_id',context.clinicId)
+                .is('deleted_at',null).in('id',budgetIds.slice(offset,offset+50));
+              if(page.error){error=page.error;break}
+              for(const budget of page.data||[])countedBudgets.set(budget.id,budget);
+            }
+          }
           for(let offset=0;offset<ids.length;offset+=100){const page=await db.from('patients').select('id,first_name,last_name_1,last_name_2,dni_nie').eq('organization_id',context.organizationId).eq('clinic_id',context.clinicId).in('id',ids.slice(offset,offset+100));if(page.error){error=page.error;break}patients.push(...(page.data||[]))}
           if(!error)for(let offset=0;offset<paymentIds.length;offset+=100){const page=await db.from('sales_invoices').select('payment_id,invoice_number,original_invoice_id,status').eq('organization_id',context.organizationId).eq('clinic_id',context.clinicId).in('payment_id',paymentIds.slice(offset,offset+100));if(page.error){error=page.error;break}invoices.push(...(page.data||[]))}
           if(error)result={data:null,error};
-          else{const byPatient=new Map(patients.map(row=>[row.id,{name:atlasPatientNameDisplay([row.first_name,row.last_name_1,row.last_name_2].filter(Boolean).join(' ')),dni_nie:row.dni_nie||''}])),byPayment=new Map();for(const invoice of invoices){const list=byPayment.get(invoice.payment_id)||[];list.push(invoice);byPayment.set(invoice.payment_id,list)}result={data:payments.map(row=>{const meta=row.metadata||{},linked=byPayment.get(row.id)||[],invoice=linked.find(item=>!item.original_invoice_id),patient=byPatient.get(row.patient_id);return{id:row.id,patient_id:row.patient_id,budget_id:row.budget_id||null,appointment_id:row.appointment_id||null,paid_at:row.paid_at,patient:atlasPatientNameDisplay(patient?.name||meta.patient_name||''),dni_nie:patient?.dni_nie||'',service:(Array.isArray(meta.invoice_lines)?meta.invoice_lines.map(line=>line.description):Array.isArray(meta.services)?meta.services:[]).filter(Boolean).join(' + ')||meta.payment_label||'',method:meta.payment_method_label||row.method||'',amount:row.amount,receipt_number:row.receipt_number||null,receipt_lines:Array.isArray(meta.invoice_lines)?meta.invoice_lines:[],metadata:meta,invoice_number:invoice?.invoice_number||null}}),error:null}}
+          else{const byPatient=new Map(patients.map(row=>[row.id,{name:atlasPatientNameDisplay([row.first_name,row.last_name_1,row.last_name_2].filter(Boolean).join(' ')),dni_nie:row.dni_nie||''}])),byPayment=new Map();for(const invoice of invoices){const list=byPayment.get(invoice.payment_id)||[];list.push(invoice);byPayment.set(invoice.payment_id,list)}result={data:payments.map(row=>{const meta=row.metadata||{},linked=byPayment.get(row.id)||[],invoice=linked.find(item=>!item.original_invoice_id),patient=byPatient.get(row.patient_id);return{id:row.id,patient_id:row.patient_id,budget_id:row.budget_id||null,budget_quantities:countedBudgets.get(row.budget_id)||null,payment_type:row.payment_type,appointment_id:row.appointment_id||null,paid_at:row.paid_at,patient:atlasPatientNameDisplay(patient?.name||meta.patient_name||''),dni_nie:patient?.dni_nie||'',service:(Array.isArray(meta.invoice_lines)?meta.invoice_lines.map(line=>line.description):Array.isArray(meta.services)?meta.services:[]).filter(Boolean).join(' + ')||meta.payment_label||'',method:meta.payment_method_label||row.method||'',amount:row.amount,receipt_number:row.receipt_number||null,receipt_lines:Array.isArray(meta.invoice_lines)?meta.invoice_lines:[],metadata:meta,invoice_number:invoice?.invoice_number||null}}),error:null}}
         }
       }
     }
