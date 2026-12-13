@@ -50,7 +50,7 @@ let atlasVisibleModule='';
 // Recarga del guardado completo independiente de otras versiones de módulos.
 atlasModulePaths.agenda+='&planningCommit=20261119&patientIdentity=20261120&aftercare=20261120&reactivationCards=20261120&reactivationWeek=20261120&aftercareAvailability=20261120b';atlasModulePaths.ficha+='&aftercare=20261120&reactivationCards=20261120&reactivationWeek=20261120';
 atlasModulePaths.ficha+='&patientIdentity=20261120';
-atlasModulePaths.agenda+='&appointmentCopies=20261120&settingsCache=20261210&paidEquipmentGoals=20261213b&statisticsUnits=20261213';
+atlasModulePaths.agenda+='&appointmentCopies=20261120&settingsCache=20261210&paidEquipmentGoals=20261213b&statisticsUnits=20261213&liveGoals=20261213';
 function notifyAtlasModuleVisibility(){
  const agendaVisible=['agenda','configuration','split'].includes(atlasVisibleModule);
  if(atlasLoadedModules.has('agenda'))agendaFrame.contentWindow?.postMessage({type:'atlas:module-visibility',visible:agendaVisible},'*');
@@ -1362,7 +1362,7 @@ body:not(.atlas-consent-signing-mode):not(.atlas-capture-mode):not(:has(#atlasCa
 }
 </style>
 <script src="./modules/patient-payment-highlight.js?v=2"></script>
-<script src="./modules/team-goals-parent.js?v=6"></script>
+<script src="./modules/team-goals-parent.js?v=7"></script>
 <script id="atlas-patient-appointment-bulk-relay">
 window.addEventListener('message',event=>{const m=event.data||{};if(event.source!==fichaFrame.contentWindow||m.type!=='atlas:patient-appointment-deleted'||String(selected?.patient?.remoteId||'')!==String(m.patientId))return;if(selected)selected.appointments=(selected.appointments||[]).map(a=>String(a.centralId||a.id)===String(m.appointmentId)?{...a,deletedAt:m.deletedAt,status:'Eliminada'}:a);agendaFrame.contentWindow?.postMessage({type:'atlas:central-appointments-changed'},'*')});
 </script>
