@@ -9,74 +9,32 @@ set search_path=public,pg_temp
 as $$
 declare
   v_period date:=coalesce(date_trunc('month',p_period)::date,date_trunc('month',timezone('Europe/Madrid',now()))::date);
-  v_from timestamptz;
-  v_to timestamptz;
   v_org uuid;
   v_clinic uuid;
-  v_targets jsonb:='{}'::jsonb;
-  v_revenue numeric:=0;
-  v_traction numeric:=0;
-  v_mbst numeric:=0;
-  v_bomba numeric:=0;
-  v_brains numeric:=0;
+  v_values jsonb;
+  v_targets jsonb;
 begin
-  v_from=(v_period::timestamp at time zone 'Europe/Madrid');
-  v_to=v_from+interval '1 month';
-
-  select c.organization_id,c.id into v_org,v_clinic
+  select c.organization_id,c.id into strict v_org,v_clinic
   from public.clinics c
-  where lower(c.name) like '%alicante%'
-  order by c.created_at limit 1;
-  if v_clinic is null then raise exception 'No se encontró la clínica de Alicante';end if;
+  where c.name='FisioSport Alicante';
 
-  select coalesce(s.payload->'team_goals'->'periods'->to_char(v_period,'YYYY-MM'),'{}'::jsonb)
-  into v_targets
-  from public.clinic_settings s
-  where s.organization_id=v_org and s.clinic_id=v_clinic and s.section='other'
-  limit 1;
-
-  with payment_events as (
-    select p.paid_at event_at,case when p.payment_type='refund' then -abs(p.amount) else p.amount end signed_amount
-    from public.payments p
-    where p.organization_id=v_org and p.clinic_id=v_clinic and p.deleted_at is null
-      and p.status in ('completed','cancelled','refunded')
-    union all
-    select p.cancelled_at,-abs(p.amount)
-    from public.payments p
-    where p.organization_id=v_org and p.clinic_id=v_clinic and p.deleted_at is null
-      and p.payment_type<>'refund' and p.cancelled_at is not null
-  )
-  select coalesce(sum(signed_amount),0) into v_revenue
-  from payment_events where event_at>=v_from and event_at<v_to;
-
-  with completed as (
-    select lower(coalesce(a.services::text,'')||' '||coalesce(a.resources::text,'')||' '||coalesce(a.metadata->>'therapy','')) haystack
-    from public.appointments a
-    where a.organization_id=v_org and a.clinic_id=v_clinic and a.deleted_at is null
-      and a.status='completed' and a.starts_at>=v_from and a.starts_at<v_to
-  )
-  select
-    count(*) filter(where haystack like '%tracci%'),
-    count(*) filter(where haystack like '%mbst%' or haystack like '%osteospin%'),
-    count(*) filter(where haystack like '%bomba%'),
-    count(*) filter(where haystack like '%brains%' or haystack like '%brain way%')
-  into v_traction,v_mbst,v_bomba,v_brains
-  from completed;
+  v_values:=public.atlas_objectives_alicante_values(v_org,v_clinic,v_period);
+  v_targets:=public.atlas_objectives_alicante_targets(v_org,v_clinic,v_period);
 
   return jsonb_build_object(
     'p_source_clinic','Alicante',
     'p_period',v_period,
     'p_generated_at',now(),
-    'p_revenue',round(v_revenue,2),
-    'p_mbst_sessions',coalesce(v_mbst,0),
-    'p_bomba_sessions',coalesce(v_bomba,0),
-    'p_robot_traction_sessions',coalesce(v_traction,0),
-    'p_brains_sessions',coalesce(v_brains,0),
-    'p_revenue_target',coalesce((v_targets->'team_net_invoicing'->>'target')::numeric,0),
-    'p_mbst_target',coalesce((v_targets->'team_mbst_paid_sessions'->>'target')::numeric,0),
-    'p_bomba_target',coalesce((v_targets->'team_bomba_paid_sessions'->>'target')::numeric,0),
-    'p_robot_traction_target',coalesce((v_targets->'team_traction_paid_sessions'->>'target')::numeric,0),
-    'p_brains_target',coalesce((v_targets->'team_brains_paid_sessions'->>'target')::numeric,0)
+    'p_revenue',coalesce((v_values->>'team_net_invoicing')::numeric,0),
+    'p_mbst_sessions',coalesce((v_values->>'team_mbst_paid_sessions')::numeric,0),
+    'p_bomba_sessions',coalesce((v_values->>'team_bomba_paid_sessions')::numeric,0),
+    'p_robot_traction_sessions',coalesce((v_values->>'team_traction_paid_sessions')::numeric,0),
+    'p_brains_sessions',coalesce((v_values->>'team_brains_paid_sessions')::numeric,0),
+    'p_revenue_target',coalesce((v_targets->>'team_net_invoicing')::numeric,0),
+    'p_mbst_target',coalesce((v_targets->>'team_mbst_paid_sessions')::numeric,0),
+    'p_bomba_target',coalesce((v_targets->>'team_bomba_paid_sessions')::numeric,0),
+    'p_robot_traction_target',coalesce((v_targets->>'team_traction_paid_sessions')::numeric,0),
+    'p_brains_target',coalesce((v_targets->>'team_brains_paid_sessions')::numeric,0)
   );
 end
 $$;
