@@ -137,7 +137,7 @@ header{height:58px!important;background:#fff!important;border-bottom:1px solid #
 </style><style id="atlas-dialog-viewport-v232">
 .modalback.open{overflow-y:auto;overscroll-behavior:contain;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
 .modal{max-height:calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;overscroll-behavior:contain;scrollbar-gutter:stable}
-</style><script src="appointment-reschedule.js?v=1"></script>
+</style><script src="appointment-reschedule.js?v=1"></script><script src="appointment-change-notice.js?v=1"></script>
 <link rel="stylesheet" href="../assets/evenso-clinic.css?v=20261211">
 </head>
 <body><script>window.ATLAS_CHILD_CENTRAL_CONTEXT=null;window.addEventListener("message",function(event){if(event.data&&event.data.type==="atlas:central-ready")window.ATLAS_CHILD_CENTRAL_CONTEXT=event.data});</script>
@@ -2007,13 +2007,17 @@ function validateModal(a){
  w.classList.add('hidden'); return true;
 }
 document.getElementById('saveBtn').onclick=async function(){
+ if(this.disabled)return;
  const a=readModal(); if(!validateModal(a)) return;
  const wasEditing=!!editingId,wasRescheduling=!!reschedulingCancelledAppointment,editedId=editingId,button=this,previousText=button.textContent;
- a.history.push({at:new Date().toISOString(),user:agendaActorName(),action:wasEditing?'Cita actualizada':'Cita creada'});
+ a.history=[...(a.history||[])];a.history.push({at:new Date().toISOString(),user:agendaActorName(),action:wasEditing?'Cita actualizada':'Cita creada'});
  button.disabled=true;button.textContent='Guardando en servidor…';
  try{
+  const previousAppointment=wasEditing?appointments.find(item=>String(item.id)===String(editedId)):null;
+  const changeNotice=wasEditing&&!wasRescheduling?await window.atlasAppointmentChangeNotice.choose(previousAppointment,a):null;
+  if(changeNotice===window.atlasAppointmentChangeNotice.CANCELLED)return;
   if(typeof window.atlasPersistAppointmentCentral!=='function')throw new Error('La agenda central todavía no está preparada. Espera unos segundos y vuelve a pulsar Guardar.');
-  if(wasRescheduling){const confirmed=await window.atlasRescheduleCancelledAppointmentCentral(a);Object.assign(a,confirmed)}else await window.atlasPersistAppointmentCentral(a);
+  if(wasRescheduling){const confirmed=await window.atlasRescheduleCancelledAppointmentCentral(a);Object.assign(a,confirmed)}else await window.atlasPersistAppointmentCentral(a,changeNotice);
   logAgenda(wasEditing?'Cita actualizada':'Cita creada',a);
   if(wasRescheduling){currentDate=a.date;const filter=document.getElementById('statusFilter');if(filter)filter.value='';document.getElementById('patientFilter').value='';document.getElementById('view').value='all';}else if(wasEditing){appointments=appointments.map(x=>x.id===editedId?a:x)}else appointments.push(a);
   save();document.getElementById('modalBack').classList.remove('open');render();
@@ -3499,20 +3503,22 @@ window.sendPaymentDocumentsAutomatically=function(paymentId,patientName){central
   }finally{cancelling=false;if(syncRequested)queueSync();else if(remoteRefreshPending)requestCentralRefresh(120);}
  };
 
- window.atlasPersistAppointmentCentral=async function(appointment){
+ window.atlasPersistAppointmentCentral=async function(appointment,changeNotice=null){
   if(!ready)throw new Error('Espera a que termine de cargar la agenda central.');
   if(cancelling)throw new Error('Hay otra operación de agenda en curso.');
   cancelling=true;clearTimeout(syncTimer);clearTimeout(reloadTimer);
   try{
    const deadline=Date.now()+65000;while(syncing||loading){if(Date.now()>deadline)throw new Error('La sincronización anterior no ha terminado. Vuelve a intentarlo.');await new Promise(resolve=>setTimeout(resolve,100))}
-   const row=toRow(appointment);if(!row)throw new Error('La cita necesita una ficha de paciente vinculada antes de guardarse.');
+   let row=toRow(appointment);if(!row)throw new Error('La cita necesita una ficha de paciente vinculada antes de guardarse.');
+   if(changeNotice)row=window.atlasAppointmentChangeNotice.stage(changeNotice,row,localIso(changeNotice.previous_date,changeNotice.previous_time));
    tell('Confirmando cita en el servidor…');
    const savedRows=await request('appointments:upsertMany',{rows:[row]}),saved=savedRows?.[0];
    if(!saved?.id||!saved?.updated_at)throw new Error('El servidor no ha confirmado la cita.');
+   if(changeNotice)window.atlasAppointmentChangeNotice.verify(changeNotice,row,saved);
    appointment.centralId=saved.id;appointment.centralRef=saved.client_ref||row.client_ref;appointment.centralUpdatedAt=saved.updated_at;appointment._centralLoaded=true;
    delete appointment._serverSaveError;delete appointment._serverSavePending;delete appointment._serverFailedFingerprint;
    const confirmed=toRow(appointment);remoteByRef.set(appointment.centralRef,{...saved,_fingerprint:fingerprint(confirmed)});dirtyRefs.delete(appointment.centralRef);
-   window.atlasAftercareReview?.refresh();tell('Cita guardada y confirmada en el servidor','ok');return appointment;
+   window.atlasAftercareReview?.refresh();tell('Cita guardada y confirmada en el servidor','ok');if(changeNotice)await window.atlasAppointmentChangeNotice.afterSaved(changeNotice,row,saved,request,message=>alert(message));return appointment;
   }catch(error){tell('Cita no guardada: '+(error?.message||'Error desconocido'),'error');throw error}
   finally{cancelling=false;if(syncRequested)queueSync();else if(typeof remoteRefreshPending!=='undefined'&&remoteRefreshPending)requestCentralRefresh(120)}
  };
@@ -5056,7 +5062,7 @@ function calculate(){
   const conflicts=conflictsFor(moved,appointment.id);if(conflicts.length&&!confirm(`⚠️ Esta cita se solapa con ${conflicts.map(item=>item.patient).join(', ')}. ¿Desea continuar?`)){draggedAppointment=null;return}
   moved.conflictOverride=!!conflicts.length;moved.forced=!!conflicts.length;moved.forceReason=conflicts.length?'Solapamiento autorizado desde ATLAS':'';moved.history.push({at:new Date().toISOString(),user:agendaActorName(),action:`Movida de ${source} a ${target} · ${time}`});
   draggedAppointment=null;
-  try{if(typeof window.atlasPersistAppointmentCentral==='function')await window.atlasPersistAppointmentCentral(moved);appointments=appointments.map(item=>String(item.id)===String(appointment.id)?moved:item);logAgenda('Cita movida mediante arrastre',moved);save();render()}catch(error){alert('La cita no se ha movido porque el servidor no confirmó el cambio: '+(error?.message||'Error desconocido'));render()}
+  try{const changeNotice=await window.atlasAppointmentChangeNotice.choose(appointment,moved);if(changeNotice===window.atlasAppointmentChangeNotice.CANCELLED){render();return}if(changeNotice&&typeof window.atlasPersistAppointmentCentral!=='function')throw Error('El guardado central todavía no está preparado.');if(typeof window.atlasPersistAppointmentCentral==='function')await window.atlasPersistAppointmentCentral(moved,changeNotice);appointments=appointments.map(item=>String(item.id)===String(appointment.id)?moved:item);logAgenda('Cita movida mediante arrastre',moved);save();render()}catch(error){alert('La cita no se ha movido porque el servidor no confirmó el cambio: '+(error?.message||'Error desconocido'));render()}
  };
 })();
 </script>
