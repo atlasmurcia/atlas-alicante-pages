@@ -23,7 +23,7 @@ export function createNotifier(deps){return async function notify(input){
  let dispatched=false;
  try{
   const appointment=await deps.currentAppointment(notice);
-  if(!appointment||appointment.patient_id!==notice.patient_id||appointment.clinic_id!==notice.clinic_id||appointment.organization_id!==notice.organization_id||appointment.deleted_at||['cancelled','completed','in_progress'].includes(appointment.status)||!sameTime(appointment.starts_at,notice.starts_at))throw Error('La cita se ha vuelto a modificar o ya no admite este aviso');
+  if(!appointment||appointment.patient_id!==notice.patient_id||appointment.clinic_id!==notice.clinic_id||appointment.organization_id!==notice.organization_id||appointment.deleted_at||['cancelled','completed','in_progress'].includes(appointment.status)||!sameTime(appointment.starts_at,notice.starts_at)||!notice.appointment_updated_at||appointment.updated_at!==notice.appointment_updated_at)throw Error('La cita se ha vuelto a modificar o ya no admite este aviso');
   if(sameTime(notice.previous_starts_at,notice.starts_at))throw Error('No ha cambiado el día ni la hora');
   const person=await deps.patient(notice);if(!person||person.deleted_at)throw Error('La ficha del paciente ya no está disponible');
   const phone=normalizePhone(person.phone);
@@ -31,6 +31,8 @@ export function createNotifier(deps){return async function notify(input){
   const inbound=await deps.lastInbound(notice,phone),at=Date.parse(inbound?.sent_at||inbound?.created_at||'');
   if(!Number.isFinite(at)||at>deps.now()||deps.now()-at>=86400000)throw Error('WhatsApp requiere una plantilla de cambio aprobada fuera de la ventana de 24 horas. El cambio está guardado; no se ha enviado el aviso.');
   const text=message(notice.starts_at);
+  const latest=await deps.currentAppointment(notice);
+  if(!latest||latest.updated_at!==notice.appointment_updated_at||latest.deleted_at||latest.patient_id!==notice.patient_id)throw Error('La cita cambió antes del envío');
   dispatched=true;
   const sent=await deps.send({clinicId:notice.clinic_id,to:phone,patientId:notice.patient_id,patientName:[person.first_name,person.last_name_1,person.last_name_2].filter(Boolean).join(' '),text});
   if(sent.ok===true&&sent.providerId)return finish('sent',null,sent.providerId);

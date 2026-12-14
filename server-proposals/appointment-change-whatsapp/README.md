@@ -107,3 +107,7 @@ Orden para una instalación autorizada:
 
 Reversión: revertir primero la PR de interfaz. Retirar el disparador si se
 requiere, conservando el registro de avisos; no borrar citas ni mensajes.
+
+## Salvaguardas de la revisión de instalación
+
+La captura queda limitada a este centro. Antes de enviar se valida la revisión exacta guardada y se vuelve a leer la cita; un aviso de una versión anterior no se reutiliza. Solo el usuario que pidió el aviso puede reclamarlo. Un borrado permitido por el flujo original no queda bloqueado por la auditoría: la referencia se desvincula y la auditoría conserva el resultado. No hay reenvío automático. El caso fuera de 24 horas sigue sin envío ni plantilla activa.
