@@ -34,7 +34,7 @@ export function createNotifier(deps){return async function notify(input){
   const latest=await deps.currentAppointment(notice);
   if(!latest||latest.updated_at!==notice.appointment_updated_at||latest.deleted_at||latest.patient_id!==notice.patient_id)throw Error('La cita cambió antes del envío');
   dispatched=true;
-  const sent=await deps.send({clinicId:notice.clinic_id,to:phone,patientId:notice.patient_id,patientName:[person.first_name,person.last_name_1,person.last_name_2].filter(Boolean).join(' '),text});
+  const sent=await deps.send({appointment:latest,clinicId:notice.clinic_id,to:phone,patientId:notice.patient_id,patientName:[person.first_name,person.last_name_1,person.last_name_2].filter(Boolean).join(' '),text});
   if(sent.ok===true&&sent.providerId)return finish('sent',null,sent.providerId);
   return finish(sent.definitiveFailure===true?'failed':'uncertain',sent.error||'No se pudo confirmar el envío de WhatsApp',null);
  }catch(error){return finish(dispatched?'uncertain':'failed',error?.message||'No se pudo enviar el aviso',null)}

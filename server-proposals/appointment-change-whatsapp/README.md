@@ -45,8 +45,7 @@ ante una respuesta perdida, incluso si WhatsApp aceptó el mensaje pero falló
 el registro posterior. Nunca se muestra enviado sin ID confirmado del proveedor.
 Si la cita se ha vuelto a modificar, el aviso antiguo no se envía.
 
-No se cambia whatsapp-send ni appointment-reminders. Se llama al mismo emisor
-existente con la sesión del usuario. Mantiene sus restricciones actuales.
+No se cambia whatsapp-send ni appointment-reminders. El aviso transaccional de Alicante usa una ruta interna de la función específica, sin modificar la pausa ni el traspaso de conversaciones de IA. Mantiene la reserva de envío, los permisos, la ventana de conversación y el registro en el historial.
 En particular, el texto libre requiere una conversación recibida dentro de
 24 horas. Fuera de ella se registra failed y se explica que hace falta una
 plantilla aprobada de cambio de cita. No se sustituye el texto por otra plantilla,
@@ -111,3 +110,7 @@ requiere, conservando el registro de avisos; no borrar citas ni mensajes.
 ## Salvaguardas de la revisión de instalación
 
 La captura queda limitada a este centro. Antes de enviar se valida la revisión exacta guardada y se vuelve a leer la cita; un aviso de una versión anterior no se reutiliza. Solo el usuario que pidió el aviso puede reclamarlo. Un borrado permitido por el flujo original no queda bloqueado por la auditoría: la referencia se desvincula y la auditoría conserva el resultado. No hay reenvío automático. El caso fuera de 24 horas sigue sin envío ni plantilla activa.
+
+## Paridad con Murcia
+
+En Alicante, el aviso de cita no activa la toma de control humano. Los envíos manuales por el emisor general conservan su política. La función específica utiliza también `edge/appointment-transport.mjs`; incluir este archivo al desplegarla. Prueba local adicional: `node tests/appointment-change-transactional-transport.cjs`. Los secretos se leen del entorno, nunca se incorporan al repositorio.
