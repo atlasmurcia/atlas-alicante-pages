@@ -1694,6 +1694,73 @@ clinicalRecognition.onend=retry;try{clinicalRecognition.start()}catch(e){retry()
 })();
 
 </script>
+<style id="atlas-rectification-patient-style">
+#atlasIssuedInvoices [hidden]{display:none!important}#atlasIssuedInvoices .atlas-fiscal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}#atlasIssuedInvoices .atlas-fiscal-full{grid-column:1/-1}#atlasIssuedInvoices .atlas-fiscal-grid label{display:block}#atlasIssuedInvoices .atlas-fiscal-grid input:not([type="checkbox"]),#atlasIssuedInvoices select,#atlasIssuedInvoices textarea{display:block;max-width:100%;margin-top:4px}#atlasIssuedInvoices .atlas-issued-invoice-row{padding:9px 0;border-bottom:1px solid #e4ebf0}
+</style>
+<script src="../invoice-rectification.js?v=20261215drafts"></script>
+<script id="atlas-patient-invoice-rectification">
+(()=>{
+ const panel=document.getElementById('facturacion'),plugin=window.atlasInvoiceRectification;
+ if(!panel||!plugin)return;
+ const host=document.createElement('section');host.id='atlasIssuedInvoices';host.className='card';
+ host.innerHTML='<h2>Facturas emitidas del paciente</h2><button class="btn" type="button" data-load-invoices>Consultar facturas emitidas</button><div data-invoice-body></div>';
+ panel.appendChild(host);
+ const body=host.querySelector('[data-invoice-body]'),escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const euro=value=>Number(value).toLocaleString('es-ES',{style:'currency',currency:'EUR'}),patientId=()=>String(window.currentAtlasPatient?.remoteId||'');
+ let view=0,serial=0;const pending=new Map();
+ function request(action,payload){
+   return new Promise((resolve,reject)=>{
+     const requestId='patient-fiscal-'+Date.now()+'-'+(++serial),timer=setTimeout(()=>{pending.delete(requestId);reject(Error('El servidor no ha respondido'))},20000);
+     pending.set(requestId,{resolve,reject,timer});parent.postMessage({type:'atlas:central-db-request',requestId,action,payload},location.origin);
+   });
+ }
+ window.addEventListener('message',event=>{
+   if(event.source!==parent||event.origin!==location.origin)return;
+   const m=event.data||{};
+   if(m.type==='atlas:load-patient'){++view;body.replaceChildren();return;}
+   if(m.type!=='atlas:central-db-response'||!pending.has(m.requestId))return;
+   const item=pending.get(m.requestId);pending.delete(m.requestId);clearTimeout(item.timer);
+   m.ok?item.resolve(m.data):item.reject(Error(m.error||'Error del servidor'));
+ });
+ function renderDetail(original,children,revision,id,message=''){
+   if(view!==revision||id!==patientId())return;
+   const balance=plugin.balance(original,children);
+   body.innerHTML=`<div class="atlas-issued-invoice-row"><b>${escape(original.invoice_number)}</b> · ${escape(original.issue_date)} · ${euro(original.total)}<br>${(original.lines||[]).map(line=>escape(line.description||'Concepto')+' · '+euro(line.total)).join('<br>')}</div>
+     ${message?`<p role="status">${escape(message)}</p>`:''}
+     ${children.map(child=>`<div class="atlas-issued-invoice-row"><b>${escape(child.invoice_number)}</b> · Rectificativa · ${escape(child.issue_date)} · ${euro(child.total)}<br>Motivo: ${escape(child.rectification_reason||'')}</div>`).join('')}
+     ${original.status==='issued'&&balance.remaining>0&&(balance.known||!children.length)&&['F1','F2'].includes(original.invoice_type)?'<button class="btn" type="button" data-new-rectification>Preparar rectificativa</button>':''}`;
+   const button=body.querySelector('[data-new-rectification]');
+   if(button)button.onclick=()=>plugin.edit({enableDrafts:true,host:body,original,children,
+     request:(action,payload)=>{if(view!==revision||id!==patientId())throw Error('La ficha del paciente ha cambiado');return request(action,payload)},
+     onCancel:()=>renderDetail(original,children,revision,id),
+     onIssued:issued=>renderDetail({...original,status:balance.remaining+Math.round(Number(issued.total)*100)===0?'rectified':'issued'},[...children.filter(x=>x.id!==issued.id),issued],revision,id,'Rectificativa emitida: '+issued.invoice_number)});
+ }
+ async function detail(paymentId,revision,id){
+   const next=++view;body.textContent='Abriendo factura emitida…';
+   try {
+     const records=await request('invoices:listForPayment',{paymentId});
+     if(view!==next||id!==patientId())return;
+     const original=(records||[]).find(x=>!x.original_invoice_id&&String(x.payment_id)===paymentId);
+     if(!original)throw Error('No se encontró la factura original');
+     renderDetail(original,records.filter(x=>x.original_invoice_id===original.id),next,id);
+   }catch(error){if(view===next&&id===patientId())body.textContent='No se pudo abrir la factura: '+error.message;}
+ }
+ host.querySelector('[data-load-invoices]').onclick=async()=>{
+   const id=patientId(),revision=++view;if(!id){body.textContent='La ficha del paciente todavía no está sincronizada.';return}
+   body.textContent='Consultando facturas emitidas…';
+   try{
+     const payments=await request('payments:list',{patientId:id})||[];
+     const keys=new Set(payments.map(item=>String(item.id)));
+     const originals=(await request('invoices:listForPayments',{paymentIds:[...keys]})||[])
+       .filter(item=>!item.original_invoice_id&&keys.has(String(item.payment_id))&&['issued','rectified'].includes(item.status));
+     if(view!==revision||id!==patientId())return;
+     if(!originals.length){body.textContent='No hay facturas emitidas para este paciente.';return}
+     body.innerHTML=originals.map((invoice,index)=>`<div class="atlas-issued-invoice-row"><b>${escape(invoice.invoice_number)}</b> · ${escape(invoice.issue_date)} <button class="btn" type="button" data-open-issued="${index}">Abrir factura</button></div>`).join('');
+     for(const btn of body.querySelectorAll('[data-open-issued]'))btn.onclick=()=>{if(view===revision&&id===patientId())detail(String(originals[Number(btn.dataset.openIssued)].payment_id),revision,id)};
+   }catch(error){if(view===revision&&id===patientId())body.textContent='No se pudieron consultar las facturas: '+error.message;}
+ };
+})();
+</script>
 <script id="atlas-v136-escape-navigation-frame">
 (()=>{
  const visible=element=>{if(!element)return false;const style=getComputedStyle(element),rect=element.getBoundingClientRect();return !element.hidden&&style.display!=='none'&&style.visibility!=='hidden'&&style.opacity!=='0'&&(rect.width>0||rect.height>0)};
