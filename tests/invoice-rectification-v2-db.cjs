@@ -84,5 +84,36 @@ test('rectification records in isolated Postgres: balance, ACL, retries, dates a
  assert.equal(Math.round((Number(p1.tax_amount)+Number(p2.tax_amount)+Number(p3.tax_amount))*100),-100);
  assert.equal(await state(uuid(11)),'rectified');
  assert.equal(await queue(),5);
+ // Draft tables and sequence are local only; nothing here contacts a production service.
+ const plannedSql=readFileSync(new URL('../server-proposals/invoice-rectification-drafts/migration.sql','file://'+__filename),'utf8');
+ await db.exec(plannedSql);
+ await db.query("update sales_invoices set sequence_number=12,invoice_number='F3-fixture' where id=$1",[uuid(11)]);
+ const plannedId=uuid(12);await issue(plannedId,'F1',taxed);
+ const get=async(o=org)=>(await db.query('select public.atlas_rectification_draft_get($1,$2,$3) as d',[o,clinic,plannedId])).rows[0].d;
+ const save=async(d=today,revision=null)=>(await db.query('select public.atlas_rectification_draft_save($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) as d',[org,clinic,plannedId,d,'full',[],null,'Borrador de prueba','R1',revision])).rows[0].d;
+ const remove=async(revision)=>(await db.query('select public.atlas_rectification_draft_delete($1,$2,$3,$4) as ok',[org,clinic,plannedId,revision])).rows[0].ok;
+ const emit=async(revision,request)=>(await db.query('select * from public.atlas_rectification_draft_issue($1,$2,$3,$4,$5)',[org,clinic,plannedId,revision,request])).rows[0];
+ await assert.rejects(get(otherOrg),/permiso/);assert.equal(await get(),null);
+ await assert.rejects(save(yesterday),/hoy o posterior/);
+ const scheduled=await save(tomorrow);
+ assert.equal(scheduled.issueDate,tomorrow);assert.equal(scheduled.invoiceId,plannedId);
+ assert.equal((await get()).balanceChanged,false);assert.equal(await queue(),5);
+ await assert.rejects(emit(scheduled.revision,uuid(102)),/día elegido/);
+ assert.equal(await queue(),5);
+ assert.equal(await remove(scheduled.revision),true);
+ const newDraft=await save(today);
+ assert.ok(newDraft.revision>scheduled.revision);assert.equal(await queue(),5);
+ await assert.rejects(remove(scheduled.revision),/cambió/);
+ await assert.rejects(emit(scheduled.revision,uuid(103)),/cambió/);
+ await rect({id:plannedId,mode:'amount',amount:1,request:uuid(104)});
+ assert.equal((await get()).balanceChanged,true);
+ await assert.rejects(emit(newDraft.revision,uuid(105)),/saldo cambió/);
+ assert.equal(await queue(),6);
+ const reviewed=await save(today,newDraft.revision);assert.ok(reviewed.revision>newDraft.revision);
+ assert.equal((await get()).balanceChanged,false);assert.equal(await queue(),6);
+ const final=await emit(reviewed.revision,uuid(106));assert.equal(Number(final.total),-10);
+ assert.equal((await emit(reviewed.revision,uuid(106))).id,final.id);
+ assert.equal(await get(),null);assert.equal(await queue(),7);
+ await assert.rejects(save(today),/no admite/);
  } finally {await db.close()}
 });

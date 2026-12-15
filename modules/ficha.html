@@ -1697,7 +1697,7 @@ clinicalRecognition.onend=retry;try{clinicalRecognition.start()}catch(e){retry()
 <style id="atlas-rectification-patient-style">
 #atlasIssuedInvoices [hidden]{display:none!important}#atlasIssuedInvoices .atlas-fiscal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}#atlasIssuedInvoices .atlas-fiscal-full{grid-column:1/-1}#atlasIssuedInvoices .atlas-fiscal-grid label{display:block}#atlasIssuedInvoices .atlas-fiscal-grid input:not([type="checkbox"]),#atlasIssuedInvoices select,#atlasIssuedInvoices textarea{display:block;max-width:100%;margin-top:4px}#atlasIssuedInvoices .atlas-issued-invoice-row{padding:9px 0;border-bottom:1px solid #e4ebf0}
 </style>
-<script src="../invoice-rectification.js?v=20261215"></script>
+<script src="../invoice-rectification.js?v=20261215drafts"></script>
 <script id="atlas-patient-invoice-rectification">
 (()=>{
  const panel=document.getElementById('facturacion'),plugin=window.atlasInvoiceRectification;
@@ -1730,7 +1730,7 @@ clinicalRecognition.onend=retry;try{clinicalRecognition.start()}catch(e){retry()
      ${children.map(child=>`<div class="atlas-issued-invoice-row"><b>${escape(child.invoice_number)}</b> · Rectificativa · ${escape(child.issue_date)} · ${euro(child.total)}<br>Motivo: ${escape(child.rectification_reason||'')}</div>`).join('')}
      ${original.status==='issued'&&balance.remaining>0&&(balance.known||!children.length)&&['F1','F2'].includes(original.invoice_type)?'<button class="btn" type="button" data-new-rectification>Preparar rectificativa</button>':''}`;
    const button=body.querySelector('[data-new-rectification]');
-   if(button)button.onclick=()=>plugin.edit({host:body,original,children,
+   if(button)button.onclick=()=>plugin.edit({enableDrafts:true,host:body,original,children,
      request:(action,payload)=>{if(view!==revision||id!==patientId())throw Error('La ficha del paciente ha cambiado');return request(action,payload)},
      onCancel:()=>renderDetail(original,children,revision,id),
      onIssued:issued=>renderDetail({...original,status:balance.remaining+Math.round(Number(issued.total)*100)===0?'rectified':'issued'},[...children.filter(x=>x.id!==issued.id),issued],revision,id,'Rectificativa emitida: '+issued.invoice_number)});

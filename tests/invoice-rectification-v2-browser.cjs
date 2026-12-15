@@ -38,6 +38,7 @@ test('opens issued bill in patient ficha and Caja; validates dates, selected con
    window.currentAtlasPatient={remoteId:'synthetic-patient'};
    window.recordedCalls=[];window.demoInvoices=[invoice];window.failOnce=true;
    window.demoRequest=async(action,payload)=>{
+    if(action==='invoices:rectificationDraftGet')return null;
     if(action==='payments:list')return [{id:'synthetic-payment'}];
     if(action==='invoices:listForPayments')return [{...invoice},{...invoice,id:'other-invoice',payment_id:'other-payment'}];
     if(action==='invoices:listForPayment'){if(payload.paymentId!=='synthetic-payment')throw Error('wrong fixture');return window.demoInvoices;}
@@ -69,9 +70,9 @@ test('opens issued bill in patient ficha and Caja; validates dates, selected con
   await form.locator('textarea').fill('Devolución ficticia');
   assert.match(await form.locator('[data-preview]').innerText(),/-55,00/);
   await date.fill('2099-12-31');
-  await form.getByRole('button',{name:'Confirmar y emitir rectificativa'}).click();
+  assert.equal(await form.getByRole('button',{name:'Confirmar y emitir rectificativa'}).isDisabled(),true);
   assert.equal(await page.evaluate(()=>recordedCalls.length),0);
-  assert.match(await date.evaluate(el=>el.validationMessage),/día real/);
+  assert.equal(await form.getByRole('button',{name:'Guardar borrador sin emitir'}).isEnabled(),true);
   await date.fill(today);
   await form.getByRole('button',{name:'Confirmar y emitir rectificativa'}).click();
   await form.getByRole('alert').waitFor();
@@ -91,6 +92,66 @@ test('opens issued bill in patient ficha and Caja; validates dates, selected con
   await caja.locator('select[name=mode]').selectOption('amount');
   await caja.getByLabel('Importe que se abona (IVA incluido)').fill('10.25');
   assert.match(await caja.locator('[data-preview]').innerText(),/-10,25/);
+  assert.deepEqual(external,[]);
+ }finally{await browser.close();}
+});
+
+test('future draft stays non-fiscal, reloads, handles changed balance and requires a distinct manual issue on the actual date',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage();
+  const external=[];
+  await page.route('**/*',route=>{
+   if(route.request().url()===demoOrigin+'/draft')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><div id="atlasFiscalBack"><div id="atlasFiscalSummary"></div><div id="atlasFiscalBody"></div></div>'});
+   external.push(route.request().url());return route.abort();
+  });
+  await page.goto(demoOrigin+'/draft');
+  await page.evaluate(invoice=>{
+   window.calls=[];window.saved=null;window.rev=0;window.invoices=[invoice];
+   window.atlasCentralRequest=async(action,payload)=>{
+    calls.push(action);
+    if(action==='invoices:listForPayment')return invoices;
+    if(action==='invoices:rectificationDraftGet')return saved;
+    if(action==='invoices:rectificationDraftSave'){
+     if((saved?.revision??null)!==payload.revision)throw Error('Revisión obsoleta de prueba');
+     window.saved={...payload,revision:++rev,balanceChanged:false};return saved;
+    }
+    if(action==='invoices:rectificationDraftIssue'){
+     if(!saved||saved.revision!==payload.revision||saved.balanceChanged||saved.issueDate!==atlasInvoiceRectification.madridToday())throw Error('Borrador de prueba no emitible');
+     const child={...invoice,id:'synthetic-credit',original_invoice_id:invoice.id,issue_date:saved.issueDate,
+      invoice_number:'DEMO-EMITIDA',rectification_reason:saved.reason,invoice_type:'R1',total:-100,
+      lines:invoice.lines.map((l,i)=>({...l,original_line_index:i+1}))};
+     window.invoices=[invoice,child];
+     window.saved=null;
+     return child;
+    }
+    throw Error('unsafe fixture action: '+action);
+   };
+  },original);
+  await page.addScriptTag({content:moduleCode});await page.addScriptTag({content:script(agenda,'atlas-fiscal-v136')});
+  await page.evaluate(()=>atlasOpenIssuedFiscalDetail({id:'synthetic-payment',patient:'Ficticio',amount:100}));
+  async function edit(){await page.getByRole('button',{name:'Preparar rectificativa'}).click();await page.locator('.atlas-rectification-form').waitFor();}
+  await edit();
+  const date=page.getByLabel('Fecha de emisión'),today=await date.inputValue();
+  const tomorrow=new Date(Date.parse(today+'T12:00:00Z')+86400000).toISOString().slice(0,10);
+  const issue=page.getByRole('button',{name:'Confirmar y emitir rectificativa'});
+  const saveButton=page.getByRole('button',{name:'Guardar borrador sin emitir'});
+  await date.fill(tomorrow);await page.getByLabel('Motivo de la rectificación').fill('Revisión ficticia');
+  assert.equal(await issue.isDisabled(),true);
+  await saveButton.click();await page.locator('[data-draft-status]').getByText(/Borrador no emitido/).waitFor();
+  assert.equal(await page.evaluate(()=>calls.filter(x=>x.endsWith('Issue')||x==='invoices:rectifyV2').length),0);
+  await page.getByRole('button',{name:'Volver a la factura'}).click();await edit();
+  assert.equal(await date.inputValue(),tomorrow);
+  await date.fill(today);assert.equal(await issue.isDisabled(),true);
+  await saveButton.click();await page.waitForFunction(()=>!document.querySelector('[type=submit]').disabled);
+  await page.evaluate(()=>{saved.balanceChanged=true});
+  await page.getByRole('button',{name:'Volver a la factura'}).click();await edit();
+  assert.match(await page.locator('[data-draft-status]').innerText(),/El saldo cambió/);
+  assert.equal(await issue.isDisabled(),true);assert.equal(await saveButton.isEnabled(),true);
+  await saveButton.click();await page.waitForFunction(()=>!document.querySelector('[type=submit]').disabled);
+  assert.equal(await page.evaluate(()=>calls.filter(x=>x.endsWith('Issue')||x==='invoices:rectifyV2').length),0);
+  await issue.click();await page.getByRole('status').getByText(/DEMO-EMITIDA/).waitFor();
+  assert.equal(await page.evaluate(()=>calls.filter(x=>x.endsWith('Issue')).length),1);
   assert.deepEqual(external,[]);
  }finally{await browser.close();}
 });
