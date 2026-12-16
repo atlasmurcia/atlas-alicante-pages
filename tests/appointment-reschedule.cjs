@@ -31,4 +31,21 @@ async function call(error=null,origin='https://synthetic.invalid',foreign=false)
  runtime=await rebook({...source,status:'Pendiente'});assert.match(runtime.error?.message||'',/ya no está anulada/);assert.equal(runtime.requests,0);checks++;
  runtime=await rebook(source,{...result,appointment:{...saved,status:'cancelled'}});assert(runtime.error);assert.equal(runtime.saves,0);assert.equal(runtime.context.appointments.length,1);assert.equal(runtime.context.cancelling,false);checks++;
 
+
+ // Los seguimientos presenciales reservan tiempo clínico y no se ocultan como llamadas.
+ const contactStart=agenda.indexOf('function atlasIsNonClinicalContactAppointment(item){'),contactEnd=agenda.indexOf('\nfunction conflictsInSet',contactStart);
+ const durationStart=agenda.indexOf('function professionalDuration(a){'),durationEnd=agenda.indexOf('\n\n\nconst professionalCompetencies',durationStart);
+ assert(contactStart>=0&&contactEnd>contactStart&&durationStart>=0&&durationEnd>durationStart);
+ const clinicalContext={normalizeSearch:s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),therapyProfessionalDurations:{'Seguimiento presencial':30,'Seguimiento readaptación':30},therapiesWithoutProfessional:new Set()};
+ vm.createContext(clinicalContext);vm.runInContext(agenda.slice(contactStart,contactEnd)+'\n'+agenda.slice(durationStart,durationEnd),clinicalContext);
+ for(const service of ['Seguimiento presencial','Seguimiento readaptación']){
+  const appointment={services:[service],therapy:service,professional:'Profesional ficticio',duration:30};
+  assert.equal(clinicalContext.atlasIsNonClinicalContactAppointment(appointment),false);
+  assert.equal(clinicalContext.professionalDuration(appointment),30);checks++;
+ }
+ for(const service of ['Aviso','Avisos','Llamada seguimiento · 15 días','Seguimiento telefónico']){
+  assert.equal(clinicalContext.atlasIsNonClinicalContactAppointment({services:[service]}),true);
+  assert.equal(clinicalContext.professionalDuration({services:[service],therapy:service,professional:'Profesional ficticio',duration:30}),0);checks++;
+ }
+
  console.log(checks+' reschedule confirmation, bridge security, cache refresh and safe missing-server checks passed');})().catch(e=>{console.error(e);process.exitCode=1});
