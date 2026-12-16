@@ -430,6 +430,8 @@ const therapyCatalog=[
 const budgetClubPrices={'Bomba Diamagnética':50,'Bomba Diamagnética estática':50,'Bomba Diamagnética dinámica':50,'Tracción':35,'Camilla FD':0,'Neuromodulación':10,'SIS':12,'Readaptación':17,'Magnetophysio':12,'Onda de choque':25,'MBST OSTEOSPIN Artrosis':130,'MBST OSTEOSPIN Nervio':130,'MBST OSTEOSPIN Osteoporosis':130,'MBST OSTEOSPIN Postcirugía':130,'MBST OSTEOSPIN Disco':130};
 function budgetServicePrice(therapy){const patient=window.currentAtlasPatient||{},collected=Number(patient.collectedTotal??patient.income??0);return collected>=1300&&Object.hasOwn(budgetClubPrices,therapy?.name)?budgetClubPrices[therapy.name]:Number(therapy?.price||0)}
 const budgetTemplates={libre:{name:'Presupuesto en blanco',lines:[]},todas:{name:'Todas las terapias',lines:therapyCatalog.map(t=>[t.name,t.sessions,t.price,0])}};
+// ATLAS Alicante: explicit affiliate rates from verified catalog; budget picker only.
+const budgetTherapyCatalog=[...therapyCatalog,...[{"sourceId":496666,"name":"CAMILLA FD CLUB DE AFILIADOS","price":45,"duration":15,"sessions":1},{"sourceId":496679,"name":"FISIOAVANZADA Club afiliados","price":55,"duration":60,"sessions":1},{"sourceId":496704,"name":"MAGNETO PHYSIO CLUB DE AFILIADOS","price":12,"duration":30,"sessions":1},{"sourceId":496705,"name":"MASAJE CL AFILIADOS","price":0,"duration":45,"sessions":1},{"sourceId":496708,"name":"MBST OSTEO Club afiliados","price":130,"duration":60,"sessions":1},{"sourceId":496714,"name":"NEUROMODULACIÓN Club afiliados","price":10,"duration":15,"sessions":1},{"sourceId":496717,"name":"ONDAS DE CHOQUE CLUB DE AFILIADOS","price":25,"duration":15,"sessions":1},{"sourceId":496720,"name":"OSTEOPATÍA Club afiliados","price":60,"duration":15,"sessions":1},{"sourceId":351787,"name":"READAPTACION CLUB DE AFILIADOS","price":17,"duration":45,"sessions":1},{"sourceId":496750,"name":"Sis club de afiliados","price":12,"duration":30,"sessions":1},{"sourceId":496759,"name":"TRACCION CLUB DE AFILIADOS","price":35,"duration":30,"sessions":1},{"sourceId":337278,"name":"ROBOT Club de Afiliados","price":35,"duration":30,"sessions":1},{"sourceId":337273,"name":"Vacu Club de Afiliados","price":15,"duration":30,"sessions":1}]];
 let budgets=[],currentBudgetPatientCode='';
 function blankPatientBudget(){return {id:1,name:'Presupuesto inicial',status:'Borrador',template:'libre',paymentMethod:'Metálico',paymentTerms:'single',firstPayment:'',validity:'',discount:0,notes:'',presenterId:'',presenterName:'',periodicCash:false,lines:[]}}
 function patientBudgetKey(code=currentBudgetPatientCode){return 'atlasAlicante_budgets_v2_'+String(code||'unknown')}
@@ -441,7 +443,7 @@ function persistBudgets(){
 }
 function loadBudgetsForPatient(patient){
  const code=String(patient?.code||patient?.name||'');currentBudgetPatientCode=code;
- const selectedTherapy=therapyCatalog[Number(document.getElementById('therapyPicker')?.value)];if(selectedTherapy)document.getElementById('therapyPrice').value=budgetServicePrice(selectedTherapy);
+ const selectedTherapy=budgetTherapyCatalog[Number(document.getElementById('therapyPicker')?.value)];if(selectedTherapy)document.getElementById('therapyPrice').value=budgetServicePrice(selectedTherapy);
  let stored=readJsonValue(patientBudgetKey(code),null);
  if(!Array.isArray(stored)||!stored.length)stored=Array.isArray(patientRecord?.budgets)&&patientRecord.budgets.length?JSON.parse(JSON.stringify(patientRecord.budgets)):null;
  if(!Array.isArray(stored)||!stored.length){
@@ -462,8 +464,8 @@ function budgetTotal(b){let sub=(b.lines||[]).reduce((s,l)=>s+lineTotal(l),0);re
 
 function initTherapyPicker(){
  const s=document.getElementById('therapyPicker');
- s.innerHTML='<option value="">Seleccionar terapia…</option>'+therapyCatalog.map((t,i)=>`<option value="${i}">${escapeHtml(t.name)}</option>`).join('');
- s.onchange=()=>{const t=therapyCatalog[Number(s.value)];if(t){document.getElementById('therapyQty').value=t.sessions;document.getElementById('therapyPrice').value=budgetServicePrice(t)}};
+ s.innerHTML='<option value="">Seleccionar terapia…</option>'+budgetTherapyCatalog.map((t,i)=>`<option value="${i}">${escapeHtml(t.name)}</option>`).join('');
+ s.onchange=()=>{const t=budgetTherapyCatalog[Number(s.value)];if(t){document.getElementById('therapyQty').value=t.sessions;document.getElementById('therapyPrice').value=budgetServicePrice(t)}};
 }
 
 function renderBudgetCards(){
@@ -491,8 +493,8 @@ function selectBudget(id){
 }
 const budgetProductCatalog=[];
 function therapyOptions(selected){
- const options=therapyCatalog.map(t=>`<option ${t.name===selected?'selected':''}>${escapeHtml(t.name)}</option>`).join('');
- return selected&&!therapyCatalog.some(t=>t.name===selected)?`<option selected>${escapeHtml(selected)}</option>`+options:options;
+ const options=budgetTherapyCatalog.map(t=>`<option ${t.name===selected?'selected':''}>${escapeHtml(t.name)}</option>`).join('');
+ return selected&&!budgetTherapyCatalog.some(t=>t.name===selected)?`<option selected>${escapeHtml(selected)}</option>`+options:options;
 }
 function renderBudgetLines(lines){const box=document.getElementById('budgetLines');box.innerHTML='';lines.forEach(l=>addBudgetLine(l[0],l[1],l[2],l[3]||0,false));}
 function addBudgetLine(name='',qty=1,price=0,disc=0,recalc=true){
@@ -504,16 +506,16 @@ function addBudgetLine(name='',qty=1,price=0,disc=0,recalc=true){
  <b class="bl-total">${euro(qty*price*(1-disc/100))}</b>
  <button class="btn" title="Eliminar">×</button>`;
  const sel=d.querySelector('.bl-name'),q=d.querySelector('.bl-qty'),p=d.querySelector('.bl-price'),di=d.querySelector('.bl-disc');
- sel.onchange=()=>{const t=therapyCatalog.find(x=>x.name===sel.value);if(t){q.value=t.sessions;p.value=budgetServicePrice(t)}recalcBudget()};
+ sel.onchange=()=>{const t=budgetTherapyCatalog.find(x=>x.name===sel.value);if(t){q.value=t.sessions;p.value=budgetServicePrice(t)}recalcBudget()};
  [q,p,di].forEach(x=>x.oninput=recalcBudget);d.querySelector('button').onclick=()=>{d.remove();recalcBudget()};
  document.getElementById('budgetLines').appendChild(d);if(recalc)recalcBudget();
 }
 function addPickedTherapy(){
  const idx=document.getElementById('therapyPicker').value;if(idx==='')return;
- const t=therapyCatalog[Number(idx)];addBudgetLine(t.name,Number(document.getElementById('therapyQty').value||t.sessions),Number(document.getElementById('therapyPrice').value||budgetServicePrice(t)),0,true);saveCurrentBudget();
+ const t=budgetTherapyCatalog[Number(idx)];addBudgetLine(t.name,Number(document.getElementById('therapyQty').value||t.sessions),Number(document.getElementById('therapyPrice').value||budgetServicePrice(t)),0,true);saveCurrentBudget();
 }
 function addBudgetTherapyByName(name){
- const idx=therapyCatalog.findIndex(t=>t.name===name),t=therapyCatalog[idx];if(!t)return alert('No se ha encontrado este tratamiento en el catálogo.');const price=budgetServicePrice(t);
+ const idx=budgetTherapyCatalog.findIndex(t=>t.name===name),t=budgetTherapyCatalog[idx];if(!t)return alert('No se ha encontrado este tratamiento en el catálogo.');const price=budgetServicePrice(t);
  document.getElementById('therapyPicker').value=String(idx);document.getElementById('therapyQty').value=t.sessions;document.getElementById('therapyPrice').value=price;
  addBudgetLine(t.name,t.sessions,price,0,true);saveCurrentBudget();
 }
@@ -547,7 +549,7 @@ function saveCurrentBudget(){
  b.notes=document.getElementById('bNotes').value;b.lines=readBudgetLines();b.valuationProfessional=document.getElementById('bValuationProfessional').value;b.readaptProfessional=document.getElementById('bReadaptProfessional').value;const presenter=document.getElementById('bBudgetPresenter');b.presenterId=presenter.value;b.presenterName=presenter.selectedOptions[0]?.textContent||'';b.periodicCash=document.getElementById('bPeriodicCash').checked;window.atlasBudgetEditorDirty=false;persistBudgets();renderBudgetCards();
  document.getElementById('budgetSaved').textContent='Guardando en servidor…';document.getElementById('budgetSaved').style.display='inline-block';
 }
-function applyBudgetTemplate(type){const t=budgetTemplates[type];if(!t)return;if(document.getElementById('budgetLines').children.length&&!confirm('¿Sustituir los conceptos actuales por esta plantilla?'))return;document.getElementById('bName').value=t.name;renderBudgetLines(t.lines.map(x=>{const line=[...x],therapy=therapyCatalog.find(item=>item.name===line[0]);if(therapy)line[2]=budgetServicePrice(therapy);return line}));recalcBudget();}
+function applyBudgetTemplate(type){const t=budgetTemplates[type];if(!t)return;if(document.getElementById('budgetLines').children.length&&!confirm('¿Sustituir los conceptos actuales por esta plantilla?'))return;document.getElementById('bName').value=t.name;renderBudgetLines(t.lines.map(x=>{const line=[...x],therapy=budgetTherapyCatalog.find(item=>item.name===line[0]);if(therapy)line[2]=budgetServicePrice(therapy);return line}));recalcBudget();}
 function newBudget(type='libre'){const t=budgetTemplates[type]||budgetTemplates.libre,id=Math.max(0,...budgets.map(b=>b.id))+1;budgets.unshift({id,name:t.name,status:'Borrador',template:type,paymentMethod:'Metálico',paymentTerms:'single',firstPayment:'',validity:'',discount:0,notes:'',presenterId:'',presenterName:'',periodicCash:false,lines:t.lines.map(x=>[...x])});currentBudgetId=id;persistBudgets();renderBudgetCards();selectBudget(id);document.querySelector('[data-t="presupuestos"]').click();}
 function duplicateCurrentBudget(){saveCurrentBudget();const b=budgets.find(x=>x.id===currentBudgetId),id=Math.max(...budgets.map(x=>x.id))+1,copy=JSON.parse(JSON.stringify(b)),now=new Date().toISOString();copy.id=id;delete copy.centralId;delete copy.centralRef;delete copy.centralUpdatedAt;delete copy.centralNumber;delete copy.acceptedAt;copy.createdAt=now;copy.updatedAt=now;copy.payments=[];copy.name=b.name+' (copia)';copy.status='Borrador';budgets.unshift(copy);currentBudgetId=id;persistBudgets();selectBudget(id);}
 function setBudgetStatus(status){document.getElementById('bStatus').value=status;const b=budgets.find(x=>x.id===currentBudgetId);if(b){if(status==='Aceptado')b.acceptedAt=new Date().toISOString();else delete b.acceptedAt}saveCurrentBudget();if(status==='Aceptado')alert('Presupuesto aceptado y vinculado a esta ficha. Sus datos se cargarán automáticamente en la política de contratación de pagos.');}
@@ -752,7 +754,7 @@ fillAppointmentSelectors();setupPatientSearch();renderAgenda();loadAdministrativ
  window.updatePlanManualMode=function(){const split=document.getElementById('planManualMode')?.value==='split',physio=document.getElementById('planPhysioProfessional');if(physio){physio.required=split;if(physio.options[0])physio.options[0].textContent=split?'Selecciona el profesional para fisioavanzada de 30 minutos':'Usar el fisio/osteópata principal elegido'}};
  window.addEventListener('message',event=>{const message=event.data||{};if(message.type==='atlas:professionals'){const incoming=[...new Set((message.professionals||[]).filter(Boolean))];if(incoming.length){planProfessionals=incoming;if(Array.isArray(message.physioProfessionals))planPhysioProfessionals=[...new Set(message.physioProfessionals.filter(Boolean))];populatePlanProfessionals()}}});
  // Conserva terapias históricas al abrir presupuestos antiguos, pero no las ofrece en nuevos presupuestos.
- const oldTherapyOptions=window.therapyOptions;window.therapyOptions=function(selected){const base=oldTherapyOptions(selected);return selected&&!therapyCatalog.some(t=>t.name===selected)?'<option selected>'+esc(selected)+'</option>'+base:base};
+ const oldTherapyOptions=window.therapyOptions;window.therapyOptions=function(selected){const base=oldTherapyOptions(selected);return selected&&!budgetTherapyCatalog.some(t=>t.name===selected)?'<option selected>'+esc(selected)+'</option>'+base:base};
  const oldSelectBudget=window.selectBudget;window.selectBudget=function(id){const b=budgets.find(x=>x.id===id);if(b&&!['libre','todas'].includes(b.template))b.template='libre';oldSelectBudget(id);renderDepositStatus()};
  function currentBudget(){return budgets.find(x=>x.id===currentBudgetId)}
  function depositAmount(b){return Math.max(Number(b?.centralPaid||0),(b?.payments||[]).filter(p=>!['cancelled','Cancelado','Anulado'].includes(p.status)).reduce((n,p)=>n+Number(p.amount||0),0))}
