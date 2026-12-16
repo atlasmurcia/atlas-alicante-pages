@@ -453,6 +453,7 @@ function professionalDuration(a){if(a.aftercarePhase==='month1'&&['osteo','reada
  if(a.therapy==='Bomba Estática' || (t.includes('bomba') && (t.includes('estatica') || t.includes('estática')))){
    return 0;
  }
+ if(a.therapy==="FISIOAVANZADA Club afiliados"&&Number(a.duration)>0)return a.professional?Number(a.duration):0;
  if(therapiesWithoutProfessional.has(a.therapy)) return 0;
  return a.professional ? (therapyProfessionalDurations[a.therapy] ?? a.duration) : 0;
 }
