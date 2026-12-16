@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const html=fs.readFileSync(require('node:path').join(__dirname,'../modules/agenda.html'),'utf8');
+const read=html.slice(html.indexOf('function readModal(){'),html.indexOf('function appointmentWithinProfessionalSchedule('));
+assert(read.startsWith('function readModal'));
+const old={id:'stable',centralId:'server-id',centralRef:'stable',centralUpdatedAt:'stamp',patientCode:'TEST',services:['Seguimiento presencial'],therapy:'Seguimiento presencial',resources:['Fisio'],resource:'Fisio',professional:'Fisio',therapists:{'Seguimiento presencial':'Fisio'},duration:30};
+const c={appointments:[old],editingId:'stable',checkedValues:s=>s.includes('Services')?['Seguimiento presencial']:['Fisio'],mDate:{value:'2026-12-23'},mTime:{value:'11:15'},mDuration:{value:'30'},mStatus:{value:'Pendiente'},mNotes:{value:'prueba'},timeStr:m=>String(m),mins:t=>{const [h,m]=t.split(':').map(Number);return h*60+m}};
+vm.runInNewContext(read,c);
+const result=c.readModal();
+assert.equal(result.centralId,old.centralId);assert.equal(result.centralRef,old.centralRef);assert.equal(result.centralUpdatedAt,old.centralUpdatedAt);assert.equal(result.time,'11:15');assert.equal(result.professional,'Fisio');assert.equal(result.resources[0],'Fisio');assert.equal(result.therapists['Seguimiento presencial'],'Fisio');assert.equal(old.time,undefined);
+assert(html.includes("r===presencialColumn?isPresencial(a)"));
+assert(html.includes("if(typeof renderServiceChecks==='function')renderServiceChecks();"));
+console.log('PASS seguimiento presencial: edición conserva identidad, profesional y recursos');
