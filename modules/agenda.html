@@ -674,6 +674,8 @@ function samePatientAppointment(a,b){
 }
 function atlasIsNonClinicalContactAppointment(item){
  const services=Array.isArray(item?.services)?item.services:[item?.therapy].filter(Boolean);
+ // Las revisiones presenciales ocupan al profesional y deben verse en su columna.
+ if(services.some(service=>/^(seguimiento presencial|seguimiento readaptacion)(?: |$)/.test(normalizeSearch(service))))return false;
  return services.some(service=>{
    const normalized=normalizeSearch(service);
    return normalized==='aviso'||normalized==='avisos'||normalized.startsWith('llamada ')||normalized.startsWith('seguimiento ');
