@@ -644,6 +644,18 @@ let cashMovements=JSON.parse(localStorage.getItem('atlasAlicanteCashMovements_V1
 let marketingConfigs=JSON.parse(localStorage.getItem('atlasAlicanteMarketingConfigs_V1')||'{}'),marketingCampaigns=JSON.parse(localStorage.getItem('atlasAlicanteMarketingCampaigns_V1')||'[]'),marketingLeads=JSON.parse(localStorage.getItem('atlasAlicanteMarketingLeads_V1')||'[]'),whatsappTemplates=JSON.parse(localStorage.getItem('atlasAlicanteWhatsappTemplates_V1')||'[]'),whatsappSent=JSON.parse(localStorage.getItem('atlasAlicanteWhatsappSent_V1')||'[]'),automaticEmailTemplates=JSON.parse(localStorage.getItem('atlasAlicanteAutomaticEmailTemplates_V1')||'{}'),automaticEmailSent=JSON.parse(localStorage.getItem('atlasAlicanteAutomaticEmailSent_V1')||'[]'),surveyDefinitions=JSON.parse(localStorage.getItem('atlasAlicanteSurveyDefinitions_V1')||'[]'),surveyResponses=JSON.parse(localStorage.getItem('atlasAlicanteSurveyResponses_V1')||'[]'),reviewRequests=JSON.parse(localStorage.getItem('atlasAlicanteReviewRequests_V1')||'[]'),lostClientActions=JSON.parse(localStorage.getItem('atlasAlicanteLostClientActions_V1')||'{}'),patientSources=JSON.parse(localStorage.getItem('atlasAlicantePatientSources_V1')||'[]'),surveyDraftQuestions=[],activeMarketingTool='',mailchimpSessionKey='';
 let calendarCursor=new Date(currentDate+'T12:00:00');
 let draggedAppointment=null;
+// Persisted and legacy appointments can share the same local id. Keep a
+// separate identity for each card so dragging one cannot replace its siblings.
+const appointmentUiKeys=new WeakMap();let appointmentUiSeq=0;
+function appointmentUiKey(appointment){
+ if(!appointment)return'';
+ const durable=appointment.centralRef||appointment.centralId;
+ if(durable)return String(durable);
+ let key=appointmentUiKeys.get(appointment);
+ if(!key){key='local-ui-'+(++appointmentUiSeq);appointmentUiKeys.set(appointment,key)}
+ return key;
+}
+function appointmentByUiKey(key){return appointments.find(item=>appointmentUiKey(item)===String(key))}
 appointments.forEach(a=>{a.services=Array.isArray(a.services)?a.services:(a.therapy||'').split(',').map(x=>x.trim()).filter(Boolean);a.resources=Array.isArray(a.resources)?a.resources:[a.resource].filter(Boolean);a.history=Array.isArray(a.history)?a.history:[];a.status=a.status||'Pendiente'});
 
 function atlasSafeAgendaStoreV136(key,value){try{localStorage.setItem(key,value);sessionStorage.removeItem(key+'__session_fallback');return true}catch(error){console.warn('ATLAS: almacenamiento local lleno para '+key,error);if(value.length>500000){sessionStorage.removeItem(key+'__session_fallback');window.ATLAS_AGENDA_STORAGE_WARNING_V136=true;return false}try{sessionStorage.setItem(key+'__session_fallback',value)}catch(sessionError){console.warn('ATLAS: tampoco se pudo guardar la copia temporal',sessionError)}window.ATLAS_AGENDA_STORAGE_WARNING_V136=true;return false}} function save(){atlasSafeAgendaStoreV136('atlasAlicanteRealDate_20260817_PATIENTS_V6',currentDate);atlasSafeAgendaStoreV136(ATLAS_AGENDA_APPOINTMENT_CACHE,JSON.stringify(appointments.filter(atlasIsLocalAppointmentFallback)));atlasSafeAgendaStoreV136('atlasAlicanteRealBlocks_V5',JSON.stringify(agendaBlocks));atlasSafeAgendaStoreV136('atlasAlicanteRealAudit_V5',JSON.stringify(agendaAudit));atlasSafeAgendaStoreV136('atlasAlicanteWaitingRoom_V1',JSON.stringify(waitingRoom));atlasSafeAgendaStoreV136('atlasAlicanteWaitlist_V1',JSON.stringify(waitlist))}
@@ -899,10 +911,10 @@ function ensureCalendarDelegation(cal){
    ev.preventDefault();ev.stopPropagation();openDrawer(appointment.dataset.id);
  });
  cal.addEventListener('dragstart',ev=>{
-   const appointmentElement=ev.target.closest('.appt[data-id]');
+   const appointmentElement=ev.target.closest('.appt[data-ui-key]');
    if(!AGENDA_FEATURES.dragDrop||!appointmentElement||!cal.contains(appointmentElement))return;
-   const appointment=appointments.find(item=>String(item.id)===String(appointmentElement.dataset.id));
-   draggedAppointment={id:appointment?.id??appointmentElement.dataset.id,source:appointmentElement.dataset.column};
+   const key=appointmentElement.dataset.uiKey;if(!key)return;
+   draggedAppointment={key,source:appointmentElement.dataset.column};
    appointmentElement.classList.add('dragging');ev.dataTransfer.effectAllowed='move';
  });
  cal.addEventListener('dragend',ev=>ev.target.closest('.appt')?.classList.remove('dragging'));
@@ -1009,7 +1021,7 @@ function professionalHoldHtml(a,column=''){
  if(a.status==='Cancelada')statusClass+=' cancelled';
  const compact=dur<12,display=compact?`${dur}m`:`<b class="${patientInvoiceClassForAppointment(a)}" title="${a.patient}">${shortPatient(a.patient)}</b>${label}<div class="small">${a.time} · ${dur}m profesional</div>`;
  const title=`${a.patient||'Paciente'} · ${label} · ${dur} min de profesional`;
- return `<div class="appt${statusClass}${forced}${compact?' professional-reservation-compact':''}" tabindex="0" aria-label="${hesc(title)}" title="${hesc(title)}" style="top:${metrics.top}px;height:${metrics.height}px;${compact?'padding:0 2px;font-size:8px;line-height:8px;text-align:center':''}" data-id="${arguments[2]?'':a.id}" data-column="${column}">
+ return `<div class="appt${statusClass}${forced}${compact?' professional-reservation-compact':''}" tabindex="0" aria-label="${hesc(title)}" title="${hesc(title)}" style="top:${metrics.top}px;height:${metrics.height}px;${compact?'padding:0 2px;font-size:8px;line-height:8px;text-align:center':''}" data-id="${arguments[2]?'':a.id}" data-ui-key="${arguments[2]?'':appointmentUiKey(a)}" data-column="${column}">
    ${display}
  </div>`;
 }
@@ -1025,7 +1037,7 @@ function apptHtml(a,sim,column=''){
  const metrics=calendarReservationMetrics(a,Number(a.duration||30));
  const forcedMark=a.forced?'<div class="small">⚠ FORZADA</div>':'';
  const services=Array.isArray(a.services)&&a.services.length?a.services:[a.therapy];const summary=services.length>2?`${services[0]} + ${services.length-1} más`:services.join(' + ');const ficha=patientByCode(a.patientCode);const phone=ficha?.phone||'';
- return `<div class="appt ${st}" tabindex="0" style="top:${metrics.top}px;height:${metrics.height}px" data-id="${sim?'':a.id}" data-column="${column}"><b class="${patientInvoiceClassForAppointment(a)}" title="${a.patient}">${shortPatient(a.patient)}</b><span title="${summary}">${summary}</span><div class="small">${a.time} · ${a.duration}m</div>${a.aftercarePhase==='month1'?'<div class="small atlas-aftercare-label">Seguimiento presencial 1er mes</div>':a.aftercarePhase==='reactivation'?'<div class="small atlas-aftercare-label">MBST reactivación · Tarjeta '+Number(a.aftercareCardNumber)+'</div>':''}${a.pumpCourseId?'<div class="small atlas-pump-zone">'+window.atlasPumpPlanning.label(a).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</div>':''}${services.length>1?`<span class="multi-badge">＋${services.length}</span>`:''}${forcedMark}<div class="appt-tooltip" role="tooltip"><b class="${patientInvoiceClassForAppointment(a)}">${a.patient}</b><div>${phone||'Sin teléfono'}</div><div>${services.join(' · ')}</div><div>${String(a.notes||'Sin observaciones').slice(0,180).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}${(a.notes||'').length>180?'…':''}</div></div></div>`;
+ return `<div class="appt ${st}" tabindex="0" style="top:${metrics.top}px;height:${metrics.height}px" data-id="${sim?'':a.id}" data-ui-key="${sim?'':appointmentUiKey(a)}" data-column="${column}"><b class="${patientInvoiceClassForAppointment(a)}" title="${a.patient}">${shortPatient(a.patient)}</b><span title="${summary}">${summary}</span><div class="small">${a.time} · ${a.duration}m</div>${a.aftercarePhase==='month1'?'<div class="small atlas-aftercare-label">Seguimiento presencial 1er mes</div>':a.aftercarePhase==='reactivation'?'<div class="small atlas-aftercare-label">MBST reactivación · Tarjeta '+Number(a.aftercareCardNumber)+'</div>':''}${a.pumpCourseId?'<div class="small atlas-pump-zone">'+window.atlasPumpPlanning.label(a).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</div>':''}${services.length>1?`<span class="multi-badge">＋${services.length}</span>`:''}${forcedMark}<div class="appt-tooltip" role="tooltip"><b class="${patientInvoiceClassForAppointment(a)}">${a.patient}</b><div>${phone||'Sin teléfono'}</div><div>${services.join(' · ')}</div><div>${String(a.notes||'Sin observaciones').slice(0,180).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}${(a.notes||'').length>180?'…':''}</div></div></div>`;
 }
 
 function mergeIntervals(intervals){
@@ -5038,7 +5050,7 @@ function calculate(){
 (()=>{
  window.dropAppointmentToCell=async function(target,time){
   if(!draggedAppointment)return;
-  const appointment=appointments.find(item=>String(item.id)===String(draggedAppointment.id));if(!appointment){draggedAppointment=null;return}
+  const appointment=appointmentByUiKey(draggedAppointment.key);if(!appointment){draggedAppointment=null;return}
   const source=draggedAppointment.source||appointment.resource,targetIsProfessional=professionals.includes(target),sourceIsProfessional=professionals.includes(source);
   let resources=[...(appointment.resources||[appointment.resource]).filter(Boolean)],professional=appointment.professional||'',therapists={...(appointment.therapists||{})};
   if(sourceIsProfessional&&!targetIsProfessional){alert('Para cambiar el equipo o recurso, arrastra la cita desde la columna de ese equipo.');draggedAppointment=null;return}
@@ -5062,7 +5074,7 @@ function calculate(){
   const conflicts=conflictsFor(moved,appointment.id);if(conflicts.length&&!confirm(`⚠️ Esta cita se solapa con ${conflicts.map(item=>item.patient).join(', ')}. ¿Desea continuar?`)){draggedAppointment=null;return}
   moved.conflictOverride=!!conflicts.length;moved.forced=!!conflicts.length;moved.forceReason=conflicts.length?'Solapamiento autorizado desde ATLAS':'';moved.history.push({at:new Date().toISOString(),user:agendaActorName(),action:`Movida de ${source} a ${target} · ${time}`});
   draggedAppointment=null;
-  try{const changeNotice=await window.atlasAppointmentChangeNotice.choose(appointment,moved);if(changeNotice===window.atlasAppointmentChangeNotice.CANCELLED){render();return}if(changeNotice&&typeof window.atlasPersistAppointmentCentral!=='function')throw Error('El guardado central todavía no está preparado.');if(typeof window.atlasPersistAppointmentCentral==='function')await window.atlasPersistAppointmentCentral(moved,changeNotice);appointments=appointments.map(item=>String(item.id)===String(appointment.id)?moved:item);logAgenda('Cita movida mediante arrastre',moved);save();render()}catch(error){alert('La cita no se ha movido porque el servidor no confirmó el cambio: '+(error?.message||'Error desconocido'));render()}
+  try{const changeNotice=await window.atlasAppointmentChangeNotice.choose(appointment,moved);if(changeNotice===window.atlasAppointmentChangeNotice.CANCELLED){render();return}if(changeNotice&&typeof window.atlasPersistAppointmentCentral!=='function')throw Error('El guardado central todavía no está preparado.');if(typeof window.atlasPersistAppointmentCentral==='function')await window.atlasPersistAppointmentCentral(moved,changeNotice);appointments=appointments.map(item=>item===appointment?moved:item);logAgenda('Cita movida mediante arrastre',moved);save();render()}catch(error){alert('La cita no se ha movido porque el servidor no confirmó el cambio: '+(error?.message||'Error desconocido'));render()}
  };
 })();
 </script>
