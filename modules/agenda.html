@@ -676,6 +676,7 @@ function atlasIsNonClinicalContactAppointment(item){
  const services=Array.isArray(item?.services)?item.services:[item?.therapy].filter(Boolean);
  return services.some(service=>{
    const normalized=normalizeSearch(service);
+   if(normalized==='seguimiento presencial'||normalized==='seguimiento readaptacion')return false;
    return normalized==='aviso'||normalized==='avisos'||normalized.startsWith('llamada ')||normalized.startsWith('seguimiento ');
  });
 }
