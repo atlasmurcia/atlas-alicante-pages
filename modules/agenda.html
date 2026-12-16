@@ -945,6 +945,10 @@ function render(){
  if(view==='professional') shownResources=[...specialColumns,...professionals];
  if(view==='equipment') shownResources=[...specialColumns,...equipment];
  shownResources=shownResources.filter(name=>!window.atlasProfessionalBooking||window.atlasProfessionalBooking.allowed(name,currentDate,'manual'));
+ // This is a view of the same appointment IDs, never a stored resource or a second booking.
+ const presencialColumn='Seguimientos presenciales';
+ const isPresencial=a=>(a.services||[a.therapy]).includes('Seguimiento presencial');
+ if(view==='all'&&appointments.some(a=>a.date===currentDate&&a.status!=='Cancelada'&&isPresencial(a)))shownResources=[presencialColumn,...shownResources];
  const cal=document.getElementById('cal');
  cal.style.width='100%';
  cal.style.gridTemplateColumns=`52px repeat(${shownResources.length},minmax(0,1fr))`;
@@ -964,7 +968,7 @@ function render(){
  for(let m=8*60;m<22*60;m+=15){
    const t=timeStr(m); calendarHtml+=`<div class="cell time">${t}</div>`;
    shownResources.forEach(r=>{
-     let arr=dayApps.filter(a=>(Array.isArray(a.resources)?a.resources:[a.resource]).includes(r) && appointmentStartSlot(a)===m && !(professionals.includes(r)&&appointmentTherapists(a).includes(r)&&professionalDuration(a)<=0));
+     let arr=dayApps.filter(a=>(r===presencialColumn?isPresencial(a):(Array.isArray(a.resources)?a.resources:[a.resource]).includes(r)) && appointmentStartSlot(a)===m && !(professionals.includes(r)&&appointmentTherapists(a).includes(r)&&professionalDuration(a)<=0));
      let proHolds=professionals.includes(r)
        ? dayApps.filter(a=>appointmentTherapists(a).includes(r) && !(a.resources||[a.resource]).includes(r) && appointmentStartSlot(a)===m && professionalDuration(a)>0)
        : [];
@@ -983,7 +987,7 @@ function render(){
        html+=block;
      });
      sim.forEach(a=>html+=professionals.includes(r)&&appointmentTherapists(a).includes(r)?professionalHoldHtml(a,r,true):apptHtml(a,true,r));
-     let cls='cell',slotAvailable=true;
+     let cls='cell',slotAvailable=r!==presencialColumn;
      if(professionals.includes(r)){
        const wd=new Date(currentDate+'T12:00:00').getDay();
        const inShift=professionalIntervalsForDate(r,currentDate).some(([s,e])=>m>=s && m<e);
@@ -1000,7 +1004,7 @@ function render(){
  }
  cal.innerHTML=calendarHtml;
  ensureCalendarDelegation(cal);
- if(AGENDA_FEATURES.dragDrop)cal.querySelectorAll('.appt[data-id]').forEach(el=>el.draggable=true);
+ if(AGENDA_FEATURES.dragDrop)cal.querySelectorAll('.appt[data-id]').forEach(el=>el.draggable=el.dataset.column!==presencialColumn);
  const dateChanged=lastRenderedAgendaDate!==currentDate;lastRenderedAgendaDate=currentDate;renderCurrentTimeLine(dateChanged);
  updateStats();refreshWaitingRoom();refreshWaitlist();
 }
@@ -1924,6 +1928,11 @@ function openModal(a=null){
 }
 function readModal(){
  const services=checkedValues('#mServices input');const selectedResources=checkedValues('#mResources input');const old=appointments.find(x=>x.id===editingId);
+ // Editing a legacy presencial follow-up must keep its original identity and assignments.
+ if(old&&services.length===1&&services[0]==='Seguimiento presencial'&&(old.services||[old.therapy]).includes('Seguimiento presencial')){
+   const duration=Number(mDuration.value);
+   return {...old,date:mDate.value,time:mTime.value,duration,endTime:timeStr(mins(mTime.value)+duration),status:mStatus.value,notes:mNotes.value};
+ }
  const selectedServices=services;const needsProfessional=selectedServices.some(service=>!therapiesWithoutProfessional.has(service));
  const knownProfessionals=typeof professionals==='undefined'?[]:professionals;const existingProfessionalColumn=(old?.resources||[old?.resource]).find(resource=>knownProfessionals.includes(resource))||'';const noticeProfessional=!needsProfessional&&selectedServices.includes('Aviso')?((typeof lockedProfessionalContext!=='undefined'&&knownProfessionals.includes(lockedProfessionalContext)?lockedProfessionalContext:'')||existingProfessionalColumn||''):'';
  const therapists=needsProfessional?readTherapistAssignments():{};const therapistNames=[...new Set(Object.values(therapists))];const equipmentResources=selectedServices.flatMap(service=>resourcesForTherapy(service).filter(resource=>equipment.includes(resource)));const selectedColumns=(selectedResources.length?selectedResources:[mResource.value]).filter(resource=>(!noticeProfessional||resource!=='Seguimientos')&&(needsProfessional||!knownProfessionals.includes(resource)||resource===noticeProfessional));const allResources=[...new Set([...selectedColumns,...equipmentResources,...therapistNames,noticeProfessional].filter(Boolean))];
@@ -4836,10 +4845,16 @@ function calculate(){
 <div id="atlasYearCalendar" class="atlas-v135-modal"><div class="atlas-v135-dialog"><div class="actions"><div style="flex:1"><h2 style="margin:0">🗓 Calendario laboral 2026 · Alicante</h2><div class="small">Festivos nacionales, autonómicos y locales marcados en rojo.</div></div><button onclick="document.getElementById('atlasYearCalendar').classList.remove('on')">Cerrar</button></div><div id="atlasYearCalendarBody" class="atlas-year" style="margin-top:12px"></div><div class="atlas-help" style="margin-top:12px">Los festivos de Alicante incluidos son Santa Faz (16 de abril) y Hogueras (23 de junio), además de los festivos nacionales y de la Comunitat Valenciana.</div></div></div>
 <script id="atlas-v135-improvements">
 (()=>{
+ // A presencial follow-up retains its assigned clinician when its time is edited.
+ if(!therapies.includes('Seguimiento presencial'))therapies.push('Seguimiento presencial');
+ alicanteTherapyResources['Seguimiento presencial']=[...professionals];
+ therapyDurations['Seguimiento presencial']=30;
+ therapiesWithoutProfessional.add('Seguimiento presencial');
  const followServices=['Seguimiento fisioterapia','Seguimiento readaptación'];
  followServices.forEach(name=>{if(!therapies.includes(name))therapies.push(name);alicanteTherapyResources[name]=name==='Llamada captación'?['Recepción']:['Seguimientos'];therapyDurations[name]=15;therapiesWithoutProfessional.add(name)});
  alicanteTherapyResources['Readaptación']=['Enrique González Padilla','Andrés Neptali Torres Sancho','Teresa Echegaray Díaz de Figueroa','Rubén Soler'];
  alicanteTherapyProfessionals['Readaptación']=[...alicanteTherapyResources['Readaptación']];
+ if(typeof renderServiceChecks==='function')renderServiceChecks();
  if(typeof refreshTherapyOptionsForContext==='function')refreshTherapyOptionsForContext(null,false);
 
  const baseApptHtml=window.apptHtml;
