@@ -154,5 +154,6 @@
  document.addEventListener('pointerdown',unlockSound,{once:true,capture:true});document.addEventListener('keydown',unlockSound,{once:true,capture:true});window.addEventListener('focus',()=>{if(!toast.classList.contains('on'))document.title=originalTitle});
  window.addEventListener('keydown',event=>{if(event.key==='Escape'&&panel.classList.contains('on')){event.preventDefault();event.stopImmediatePropagation();document.getElementById('atlasInternalChatClose').click()}},true);
  window.addEventListener('atlas:clock-reminders-updated',()=>{messages=[...messages.filter(item=>!item.clockReminderId),...(window.atlasClockReminderMessages?.()||[])];renderUsers();renderMessages()});
- const boot=setInterval(()=>{if(me()){clearInterval(boot);start()}},400);setTimeout(()=>clearInterval(boot),30000);
+ // Wait for both session context and client, including slow sign-ins and reconnects.
+ const boot=setInterval(()=>{if(me()&&centralDb()){clearInterval(boot);void start()}},400);
 })();
