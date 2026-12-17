@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync(require('node:path').join(__dirname,'../modules/agenda.html'),'utf8');
+const start=s.indexOf(' function normalizeAlicanteServiceCatalog()'),end=s.indexOf('\n normalizeAlicanteServiceCatalog();',start);
+assert(start>=0&&end>start);
+const c={sales:{services:[{id:500015,name:'Fisioterapia',price:45,duration:30,active:true},{id:496679,name:'FISIOAVANZADA Club afiliados',price:55,duration:60,active:true}]},window:{atlasCacheWrite(){}}};
+vm.runInNewContext(s.slice(start,end)+';this.normalizeCatalog=normalizeAlicanteServiceCatalog',c);
+assert.equal(c.normalizeCatalog(),true);
+assert.equal(c.sales.services.find(x=>x.name==='FISIOAVANZADA').price,65);
+assert.equal(c.sales.services.find(x=>x.name==='FISIOAVANZADA').duration,60);
+assert.equal(c.sales.services.find(x=>x.name==='FISIOAVANZADA Club afiliados').price,55);
+assert.equal(c.normalizeCatalog(),false);
+console.log('PASS FisioAvanzada: tarifas, duración y migración idempotente');
