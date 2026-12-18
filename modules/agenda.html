@@ -3629,11 +3629,12 @@ window.sendPaymentDocumentsAutomatically=function(paymentId,patientName){central
 
  // A new or edited appointment is not committed to the local agenda until the server confirms it.
  window.atlasPersistPlanningCentral=async function(proposed,aftercare=null){
-  if(!ready||loading)throw new Error('Espera a que termine de cargar la agenda central.');
   if(cancelling)throw new Error('Hay otra operación de agenda en curso.');
+  const deadline=Date.now()+65000;
+  while(!ready||loading){if(Date.now()>deadline)throw new Error('La agenda central sigue cargando. El borrador se conserva; vuelve a comprobarlo en unos segundos.');await new Promise(resolve=>setTimeout(resolve,150));}
   cancelling=true;clearTimeout(syncTimer);clearTimeout(reloadTimer);
   try{
-   const deadline=Date.now()+65000;while(syncing){if(Date.now()>deadline)throw new Error('Espera a que termine el guardado anterior.');await new Promise(resolve=>setTimeout(resolve,100));}
+   while(syncing){if(Date.now()>deadline)throw new Error('Espera a que termine el guardado anterior.');await new Promise(resolve=>setTimeout(resolve,100));}
    if(dirtyRefs.size)throw new Error('Hay cambios de agenda pendientes. Espera a que se confirmen antes de aplicar el plan.');
    const rows=proposed.map(toRow);if(!rows.length||rows.some(row=>!row))throw new Error('Todas las citas necesitan una ficha vinculada.');
    const result=await request(aftercare?(aftercare.attach?'aftercare:attachPlan':'aftercare:applyPlan'):'appointments:applyPlan',{patientId:rows[0].patient_id,planKey:String(rows[0].metadata.planId),rows,aftercare});
