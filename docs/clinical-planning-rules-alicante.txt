@@ -1,2 +1,66 @@
-m´ÎàßΩ©bu™‡∫gßµ⁄≥˜%äxújZejy‚û
-ÓïÎñ'û◊≠∆’,jõj«∫‡7an{¶ä)ﬂäW®¢Î_äWõn∑öë∫ﬁjGßrá^vã≠¶În¶)Ì¢Xßz ïÈ‡∂Óò7]y y◊ú°◊¢ûõ≠Ü••ÿ¨¶V≤∂¨ôÎ,j¢äzn∂)È∫◊‚ïÁ^}´•µ˙+≤◊bûä.∂õ≠¢Îi∫◊‚ïÁ^}´•µ˙+≤◊h∫
+PLANIFICACI√ìN DE ALICANTE ‚Äî reglas actualizadas el 01/12/2026
+
+Las reglas se aplican a los profesionales seleccionados en cada plan, con
+sus competencias, estado activo y horarios. No est√°n vinculadas a nombres
+de Murcia y no se importan autorizaciones individuales de aquella cl√≠nica.
+
+Sesiones manuales:
+- Por defecto, Fisioavanzada/Fisioterapia + Neuromodulaci√≥n + Osteopat√≠a se
+  reservan en una cita de 60 minutos con el profesional elegido.
+- Solo en Alicante puede elegirse expresamente la modalidad dividida:
+  Fisioavanzada 30 minutos con su profesional espec√≠fico, seguida de
+  Neuromodulaci√≥n + Osteopat√≠a juntas 45 minutos con el principal elegido.
+  Se admiten profesionales distintos. Cambiar los nombres no activa por s√≠
+  solo la divisi√≥n. La modalidad y ambas selecciones quedan en el plan.
+  Si falta una selecci√≥n, autorizaci√≥n o hueco, no se divide autom√°ticamente
+  ni se sustituye a nadie. La aprobaci√≥n comprueba modalidad, tiempos y orden.
+- Readaptaci√≥n va antes de las sesiones manuales del mismo d√≠a y la realiza
+  exclusivamente el readaptador elegido para ese plan. No se sustituye por
+  otro profesional aunque tenga competencia de readaptaci√≥n.
+- En Alicante, Tracci√≥n, Camilla FD y Onda de choque pueden asignarse a Rafael
+  Gomis Sala o Enrique Gonz√°lez Padilla, seg√∫n su horario y disponibilidad.
+  Esta autorizaci√≥n de equipos es independiente del readaptador elegido; no
+  cambia qui√©n realiza la Readaptaci√≥n.
+- Readaptaci√≥n + iMoove, cuando ambos est√°n prescritos y autorizados y existe
+  el equipo, forman una cita de 45 minutos con el readaptador elegido.
+  No se crean equipos ni autorizaciones que falten en la configuraci√≥n.
+- Se priorizan citas seguidas y se permite como m√°ximo una espera de hasta
+  15 minutos por d√≠a. No se proponen visitas aisladas de 15 minutos. Una
+  Camilla FD (15 minutos) solo se propone si puede integrarse en otra visita
+  compatible del paciente ese d√≠a; si no existe un d√≠a compatible con su
+  disponibilidad, permanece pendiente y se informa el motivo.
+- Camilla y Tracci√≥n (equivalente al Robot de Murcia) empiezan desde el d√≠a
+  15 del tratamiento: inicio +14 d√≠as, tambi√©n para inicios entre semana.
+- Alicante no dispone de PhysicalM: no se planifica ninguna variante, aunque
+  figure en un presupuesto antiguo. Queda pendiente y se se√±ala para revisi√≥n;
+  no se borra del presupuesto ni se sustituye por otra terapia.
+
+Se conservan las reglas locales de MBST, equipos, horarios, competencias y
+duraciones. Tracci√≥n conserva 30 minutos de equipo y 5 de atenci√≥n profesional;
+no se cambia a los tiempos de Robot de Murcia. Se intenta colocar ondas despu√©s de las sesiones manuales;
+si la uni√≥n deja sesiones pendientes, se recalcula sin ella y se elige la
+alternativa que asigne m√°s sesiones. Las ondas se asignan a Rafael Gomis Sala
+o Enrique Gonz√°lez Padilla, si est√°n autorizados y disponibles; pueden ir otro
+d√≠a u hora compatible. Los bloques manuales se colocan completos y las
+cantidades incompatibles quedan pendientes, sin inventarlas.
+
+La revisi√≥n previa a aprobar comprueba tambi√©n las citas existentes del
+paciente, los tiempos, profesionales, recursos, cantidades, esperas y ausencia
+de PhysicalM. El borrador muestra el resumen de sesiones por terapia.
+No se aplica ninguna cita sin la aprobaci√≥n expresa de recepci√≥n.
+
+Pruebas: tests/planning-all-professionals.cjs y su prueba visual. Ejecutan el
+planificador y las funciones reales de competencias con configuraci√≥n y
+pacientes ficticios, varios profesionales elegidos, modo unido y dividido,
+falta de competencia/horario/equipo, cantidades desiguales, esperas, visitas
+cortas, d√≠as 14/15, Robot‚ÜíTracci√≥n, MBST y rechazo de aprobaci√≥n incorrecta.
+La prueba visual usa Chrome con toda la red bloqueada y prueba tambi√©n el
+selector de modalidad y la conservaci√≥n de las opciones en el plan.
+
+Despu√©s de publicar: cerrar el borrador anterior con Volver sin aplicar,
+recargar ATLAS y calcular una propuesta nueva. No se modifican citas ni
+presupuestos ya guardados ni se aplica un plan real durante estas pruebas.
+
+Seguimiento presencial ‚Äî aclaraci√≥n del 01/12/2026:
+PhysicalM din√°mico no se incluye en el seguimiento presencial del primer mes.
+Se excluye al calcular y se rechaza al validar, sin modificar el ciclo original.
