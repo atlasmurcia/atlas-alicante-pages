@@ -18,7 +18,7 @@ create policy a_write on appointments for all to authenticated using(public.has_
 grant usage on schema auth,public to authenticated,anon;grant select on patients to authenticated;grant select,insert,update on appointments to authenticated;
 insert into patients values('${patient}','${org}','${clinic}',null),('${other}','${org}','${clinic}',null);`);
 await db.exec(fs.readFileSync(path.join(root,'fixtures/planning-conflict-guard.sql'),'utf8'));
-await db.exec(sql);await db.exec(`set test.uid='${uid}';set test.org='${org}';set test.clinic='${clinic}';set test.readonly='false';set role authenticated;`);return db;}
+await db.exec(sql);await db.exec(fs.readFileSync(path.join(root,'../supabase/migrations/20261218170000_match_professional_conflicts_by_assignment.sql'),'utf8'));await db.exec(`set test.uid='${uid}';set test.org='${org}';set test.clinic='${clinic}';set test.readonly='false';set role authenticated;`);return db;}
 async function count(db){return Number((await db.query('select count(*) n from appointments')).rows[0].n)}
 async function clear(db){await db.exec('reset role;truncate appointments;set role authenticated;')}
 async function call(db,rows=original,key='synthetic-plan',scope=clinic){return(await db.query('select public.atlas_apply_treatment_plan($1,$2,$3,$4,$5::jsonb) result',[org,scope,patient,key,JSON.stringify(rows)])).rows[0].result}
@@ -36,6 +36,7 @@ await test('62-row reproduction: legacy writes keep 60, atomic rejection keeps z
 await test('entire plan is confirmed and stored in one transaction',async()=>{const r=await call(db);assert.equal(r.appliedCount,3);assert.equal(await count(db),3);assert(r.appointments.every(a=>a.metadata.atomic_plan_size===3))});
 await test('resource rejection on final row rolls back every new appointment',async()=>{await occupied(db,'Bomba Diamagnética','2027-02-01T09:15:00Z');await assert.rejects(()=>call(db),/reservado/);assert.equal(await count(db),1)});
 await test('professional conflict on second row also rolls back first row',async()=>{await occupied(db,'Otro equipo','2027-02-01T08:45:00Z',30,'Profesional ficticio');await assert.rejects(()=>call(db),/profesionales|ocupado/);assert.equal(await count(db),1)});
+await test('overlapping appointment assigned to a different professional does not block the plan',async()=>{await occupied(db,'Otro equipo','2027-02-01T08:45:00Z',30,'Otro profesional ficticio');const result=await call(db);assert.equal(result.appliedCount,3);assert.equal(await count(db),4)});
 await test('retry after lost response returns same rows without duplicates',async()=>{const a=await call(db),b=await call(db);assert.equal(b.alreadyApplied,true);assert.deepEqual(a.appointments.map(x=>x.id),b.appointments.map(x=>x.id));assert.equal(await count(db),3)});
 await test('same key with altered draft never overwrites a committed plan',async()=>{await call(db);const changed=structuredClone(original);changed[0].notes='Changed synthetic draft';await assert.rejects(()=>call(db,changed),/ya existe|ha cambiado/);assert.equal(await count(db),3)});
 await test('new key cannot duplicate a budget already planned',async()=>{await call(db);const changed=original.map(r=>({...r,client_ref:r.client_ref+'new',metadata:{...r.metadata,planId:'new-key'}}));await assert.rejects(()=>call(db,changed,'new-key'),/presupuesto ya tiene/);assert.equal(await count(db),3)});
