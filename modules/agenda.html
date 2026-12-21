@@ -792,7 +792,7 @@ function renderTherapistSelectors(assignments={}){
 function readTherapistAssignments(){
  const out={};document.querySelectorAll('#mTherapists select[data-service]').forEach(s=>{if(s.value)out[s.dataset.service]=s.value});
  const directProfessional=document.getElementById('mResource').value;
- if(professionals.includes(directProfessional))checkedValues('#mServices input').filter(s=>serviceCompetency(s)&&!therapyNeedsManualTherapist(s)).forEach(s=>out[s]=directProfessional);
+ if(professionals.includes(directProfessional))checkedValues('#mServices input').filter(s=>serviceCompetency(s)&&!therapyNeedsManualTherapist(s)&&!out[s]).forEach(s=>out[s]=directProfessional);
  return out;
 }
 
@@ -952,10 +952,6 @@ function render(){
  if(view==='professional') shownResources=[...specialColumns,...professionals];
  if(view==='equipment') shownResources=[...specialColumns,...equipment];
  shownResources=shownResources.filter(name=>!window.atlasProfessionalBooking||window.atlasProfessionalBooking.allowed(name,currentDate,'manual'));
- // This is a view of the same appointment IDs, never a stored resource or a second booking.
- const presencialColumn='Seguimientos presenciales';
- const isPresencial=a=>(a.services||[a.therapy]).includes('Seguimiento presencial');
- if(view==='all'&&appointments.some(a=>a.date===currentDate&&a.status!=='Cancelada'&&isPresencial(a)))shownResources=[presencialColumn,...shownResources];
  const cal=document.getElementById('cal');
  cal.style.width='100%';
  cal.style.gridTemplateColumns=`52px repeat(${shownResources.length},minmax(0,1fr))`;
@@ -975,7 +971,7 @@ function render(){
  for(let m=8*60;m<22*60;m+=15){
    const t=timeStr(m); calendarHtml+=`<div class="cell time">${t}</div>`;
    shownResources.forEach(r=>{
-     let arr=dayApps.filter(a=>(r===presencialColumn?isPresencial(a):(Array.isArray(a.resources)?a.resources:[a.resource]).includes(r)) && appointmentStartSlot(a)===m && !(professionals.includes(r)&&appointmentTherapists(a).includes(r)&&professionalDuration(a)<=0));
+     let arr=dayApps.filter(a=>(Array.isArray(a.resources)?a.resources:[a.resource]).includes(r) && appointmentStartSlot(a)===m && !(professionals.includes(r)&&appointmentTherapists(a).includes(r)&&professionalDuration(a)<=0));
      let proHolds=professionals.includes(r)
        ? dayApps.filter(a=>appointmentTherapists(a).includes(r) && !(a.resources||[a.resource]).includes(r) && appointmentStartSlot(a)===m && professionalDuration(a)>0)
        : [];
@@ -994,7 +990,7 @@ function render(){
        html+=block;
      });
      sim.forEach(a=>html+=professionals.includes(r)&&appointmentTherapists(a).includes(r)?professionalHoldHtml(a,r,true):apptHtml(a,true,r));
-     let cls='cell',slotAvailable=r!==presencialColumn;
+     let cls='cell',slotAvailable=true;
      if(professionals.includes(r)){
        const wd=new Date(currentDate+'T12:00:00').getDay();
        const inShift=professionalIntervalsForDate(r,currentDate).some(([s,e])=>m>=s && m<e);
@@ -1011,7 +1007,7 @@ function render(){
  }
  cal.innerHTML=calendarHtml;
  ensureCalendarDelegation(cal);
- if(AGENDA_FEATURES.dragDrop)cal.querySelectorAll('.appt[data-id]').forEach(el=>el.draggable=el.dataset.column!==presencialColumn);
+ if(AGENDA_FEATURES.dragDrop)cal.querySelectorAll('.appt[data-id]').forEach(el=>el.draggable=true);
  const dateChanged=lastRenderedAgendaDate!==currentDate;lastRenderedAgendaDate=currentDate;renderCurrentTimeLine(dateChanged);
  updateStats();refreshWaitingRoom();refreshWaitlist();
 }

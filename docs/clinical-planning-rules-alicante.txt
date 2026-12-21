@@ -65,3 +65,10 @@ Seguimiento presencial — aclaración del 01/12/2026:
 Camilla FD y PhysicalM dinámico no se incluyen en el seguimiento presencial
 del primer mes. Se excluyen al calcular y se rechazan al validar, sin
 modificar el ciclo original.
+
+Seguimiento presencial del primer mes — regla confirmada el 21/12/2026:
+Se crean dos citas separadas de 30 minutos, ambas con el servicio exacto
+«Seguimiento presencial»: una con el readaptador asignado y otra con el
+osteópata principal asignado. No se etiquetan como «Readaptación» ni
+«Osteopatía». Cada cita aparece solo en la columna del profesional asignado;
+no se crea una columna independiente de seguimientos presenciales.
