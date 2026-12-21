@@ -14,12 +14,21 @@ Sesiones manuales:
   solo la división. La modalidad y ambas selecciones quedan en el plan.
   Si falta una selección, autorización o hueco, no se divide automáticamente
   ni se sustituye a nadie. La aprobación comprueba modalidad, tiempos y orden.
-- Readaptación va antes de las sesiones manuales del mismo día.
+- Readaptación va antes de las sesiones manuales del mismo día y la realiza
+  exclusivamente el readaptador elegido para ese plan. No se sustituye por
+  otro profesional aunque tenga competencia de readaptación.
+- En Alicante, Tracción, Camilla FD y Onda de choque pueden asignarse a Rafael
+  Gomis Sala o Enrique González Padilla, según su horario y disponibilidad.
+  Esta autorización de equipos es independiente del readaptador elegido; no
+  cambia quién realiza la Readaptación.
 - Readaptación + iMoove, cuando ambos están prescritos y autorizados y existe
   el equipo, forman una cita de 45 minutos con el readaptador elegido.
   No se crean equipos ni autorizaciones que falten en la configuración.
 - Se priorizan citas seguidas y se permite como máximo una espera de hasta
-  15 minutos por día. No se proponen visitas aisladas de 15 minutos.
+  15 minutos por día. No se proponen visitas aisladas de 15 minutos. Una
+  Camilla FD (15 minutos) solo se propone si puede integrarse en otra visita
+  compatible del paciente ese día; si no existe un día compatible con su
+  disponibilidad, permanece pendiente y se informa el motivo.
 - Camilla y Tracción (equivalente al Robot de Murcia) empiezan desde el día
   15 del tratamiento: inicio +14 días, también para inicios entre semana.
 - Alicante no dispone de PhysicalM: no se planifica ninguna variante, aunque
@@ -30,10 +39,10 @@ Se conservan las reglas locales de MBST, equipos, horarios, competencias y
 duraciones. Tracción conserva 30 minutos de equipo y 5 de atención profesional;
 no se cambia a los tiempos de Robot de Murcia. Se intenta colocar ondas después de las sesiones manuales;
 si la unión deja sesiones pendientes, se recalcula sin ella y se elige la
-alternativa que asigne más sesiones. Las ondas se asignan al readaptador
-elegido y autorizado; pueden ir otro día u hora compatible. No se sustituye
-si falta o no tiene horario o competencias. Los bloques manuales se colocan
-completos y las cantidades incompatibles quedan pendientes, sin inventarlas.
+alternativa que asigne más sesiones. Las ondas se asignan a Rafael Gomis Sala
+o Enrique González Padilla, si están autorizados y disponibles; pueden ir otro
+día u hora compatible. Los bloques manuales se colocan completos y las
+cantidades incompatibles quedan pendientes, sin inventarlas.
 
 La revisión previa a aprobar comprueba también las citas existentes del
 paciente, los tiempos, profesionales, recursos, cantidades, esperas y ausencia
