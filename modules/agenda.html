@@ -1937,10 +1937,14 @@ function openModal(a=null){
 }
 function readModal(){
  const services=checkedValues('#mServices input');const selectedResources=checkedValues('#mResources input');const old=appointments.find(x=>x.id===editingId);
- // Editing a legacy presencial follow-up must keep its original identity and assignments.
+ // Preserve the existing booking identity while allowing an explicit clinician change.
  if(old&&services.length===1&&services[0]==='Seguimiento presencial'&&(old.services||[old.therapy]).includes('Seguimiento presencial')){
-   const duration=Number(mDuration.value);
-   return {...old,date:mDate.value,time:mTime.value,duration,endTime:timeStr(mins(mTime.value)+duration),status:mStatus.value,notes:mNotes.value};
+   const duration=Number(mDuration.value),assignments=readTherapistAssignments();
+   const professional=assignments['Seguimiento presencial']||old.professional||'';
+   const oldResources=old.resources||[old.resource];
+   const resources=professional?[...new Set([...oldResources.filter(resource=>resource&&!professionals.includes(resource)),professional])]:oldResources;
+   return {...old,date:mDate.value,time:mTime.value,duration,endTime:timeStr(mins(mTime.value)+duration),status:mStatus.value,notes:mNotes.value,
+     ...(professional?{professional,therapists:{...(old.therapists||{}),'Seguimiento presencial':professional},resource:professionals.includes(old.resource)?professional:(old.resource||professional),resources}:{} )};
  }
  const selectedServices=services;const needsProfessional=selectedServices.some(service=>!therapiesWithoutProfessional.has(service));
  const knownProfessionals=typeof professionals==='undefined'?[]:professionals;const existingProfessionalColumn=(old?.resources||[old?.resource]).find(resource=>knownProfessionals.includes(resource))||'';const noticeProfessional=!needsProfessional&&selectedServices.includes('Aviso')?((typeof lockedProfessionalContext!=='undefined'&&knownProfessionals.includes(lockedProfessionalContext)?lockedProfessionalContext:'')||existingProfessionalColumn||''):'';
@@ -4961,7 +4965,9 @@ function calculate(){
  if(!therapies.includes('Seguimiento presencial'))therapies.push('Seguimiento presencial');
  alicanteTherapyResources['Seguimiento presencial']=[...professionals];
  therapyDurations['Seguimiento presencial']=30;
- therapiesWithoutProfessional.add('Seguimiento presencial');
+ therapiesWithoutProfessional.delete('Seguimiento presencial');
+ therapyCompetencyRequirement['Seguimiento presencial']='fisioterapia';
+ alicanteTherapyProfessionals['Seguimiento presencial']=professionals.filter(professional=>(professionalCompetencies[professional]||[]).includes('fisioterapia'));
  const followServices=['Seguimiento fisioterapia','Seguimiento readaptación'];
  followServices.forEach(name=>{if(!therapies.includes(name))therapies.push(name);alicanteTherapyResources[name]=name==='Llamada captación'?['Recepción']:['Seguimientos'];therapyDurations[name]=15;therapiesWithoutProfessional.add(name)});
  alicanteTherapyResources['Readaptación']=['Enrique González Padilla','Andrés Neptali Torres Sancho','Teresa Echegaray Díaz de Figueroa','Rubén Soler'];
