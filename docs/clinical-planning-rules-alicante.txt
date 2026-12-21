@@ -62,5 +62,6 @@ recargar ATLAS y calcular una propuesta nueva. No se modifican citas ni
 presupuestos ya guardados ni se aplica un plan real durante estas pruebas.
 
 Seguimiento presencial — aclaración del 01/12/2026:
-PhysicalM dinámico no se incluye en el seguimiento presencial del primer mes.
-Se excluye al calcular y se rechaza al validar, sin modificar el ciclo original.
+Camilla FD y PhysicalM dinámico no se incluyen en el seguimiento presencial
+del primer mes. Se excluyen al calcular y se rechazan al validar, sin
+modificar el ciclo original.
