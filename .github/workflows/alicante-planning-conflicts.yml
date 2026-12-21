@@ -1,0 +1,31 @@
+name: Alicante planning professional conflict regression
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/*match_professional_conflicts_by_assignment.sql'
+      - 'tests/planning-atomic-database.cjs'
+      - '.github/workflows/alicante-planning-conflicts.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*match_professional_conflicts_by_assignment.sql'
+      - 'tests/planning-atomic-database.cjs'
+      - '.github/workflows/alicante-planning-conflicts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-postgres-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated PostgreSQL test engine
+        run: npm install --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.5.17
+      - name: Test atomic planning and professional identity conflicts
+        run: node tests/planning-atomic-database.cjs
