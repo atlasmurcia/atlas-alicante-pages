@@ -791,8 +791,8 @@ function renderTherapistSelectors(assignments={}){
 }
 function readTherapistAssignments(){
  const out={};document.querySelectorAll('#mTherapists select[data-service]').forEach(s=>{if(s.value)out[s.dataset.service]=s.value});
- const directProfessional=document.getElementById('mResource').value;
- if(professionals.includes(directProfessional))checkedValues('#mServices input').filter(s=>serviceCompetency(s)&&!therapyNeedsManualTherapist(s)&&!out[s]).forEach(s=>out[s]=directProfessional);
+ // Resource and professional defaults are resolved by compatibility wrappers below.
+ // Assigning mResource here can lock in a stale clinician before the selected therapist is read.
  return out;
 }
 
