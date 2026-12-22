@@ -1875,8 +1875,12 @@ function openModalFromCell(resource,time){
    const allowed=refreshTherapyOptionsForContext(resource,false);
    document.getElementById('mProfessional').value=resource;
    if(allowed.length){
-     const therapy=allowed[0];
-     document.getElementById('mTherapy').value=therapy;const therapyResources=refreshResourceOptionsForTherapy(therapy,false);document.getElementById('mResource').value=therapyResources.includes(resource)?resource:(therapyResources[0]||'');document.querySelectorAll('#mResources input').forEach(x=>x.checked=x.value===document.getElementById('mResource').value);
+     let preferredTherapy='';
+     if((professionalCompetencies[resource]||[]).includes('osteopatía')){
+       try{const catalog=JSON.parse(localStorage.getItem('atlasAlicanteSalesConfig_V1')||'null');preferredTherapy=(catalog?.services||[]).find(item=>item.active!==false&&normalizeSearch(item.name)==='fisioavanzada'&&Number(item.price)===65&&Number(item.duration)===60)?.name||''}catch(error){console.warn('No se pudo comprobar el servicio Fisioavanzada de 65 € y 60 minutos',error)}
+     }
+     const therapy=allowed.find(item=>item===preferredTherapy)||allowed[0];
+     document.getElementById('mTherapy').value=therapy;const therapyResources=refreshResourceOptionsForTherapy(therapy,false);document.getElementById('mResource').value=therapyResources.includes(resource)?resource:(therapyResources[0]||'');document.querySelectorAll('#mResources input').forEach(x=>x.checked=x.value===document.getElementById('mResource').value);document.querySelectorAll('#mServices input').forEach(x=>x.checked=x.value===therapy);document.getElementById('mDuration').value=therapyDurations[therapy]||30;
    }
  } else {
    // Al entrar desde un equipo, solo se muestran terapias compatibles con ese equipo.
