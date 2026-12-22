@@ -239,8 +239,8 @@ atlasLogin.querySelector('div[style]').textContent='Versión 241 · Consulta efi
    let journalId=null;const reply=async(ok,data,error='',code='')=>{await window.atlasServerJournal?.settle(journalId,ok,error);e.source?.postMessage({type:'atlas:central-db-response',requestId:m.requestId,ok,data,error,code},'*');if(ok&&journalId){if(String(m.requestId).startsWith('recovery-'))[agendaFrame,fichaFrame].forEach(frame=>frame.contentWindow?.postMessage({type:'atlas:server-recovered',action:m.action,payload:m.payload},'*'));[agendaFrame,fichaFrame].forEach(frame=>['atlas:central-appointments-changed','atlas:central-budgets-changed','atlas:central-clinical-changed','atlas:central-cash-changed'].forEach(type=>frame.contentWindow?.postMessage({type},'*')))}};
    if(!context)return reply(false,null,'La sesión de Alicante todavía no está preparada.');
    let attendanceSelfClockOnly=false;if(['attendance:get','attendance:save'].includes(m.action)&&e.source===agendaFrame.contentWindow){try{const agenda=agendaFrame.contentWindow;attendanceSelfClockOnly=agenda.ATLAS_ATTENDANCE_OPENED_FROM_CLOCK===true||(m.action==='attendance:get'&&!agenda.document.getElementById('attendanceHistory'))}catch(error){attendanceSelfClockOnly=false}}
-   const ownerOnlyActions=new Set(['settings:upsert','operations:saveSupplier','staff:saveContract','stock:saveItem','stock:saveAsset','profitability:saveRule','profitability:setEquipmentLife','management:saveTargets','teamGoals:saveTargets','teamGoals:saveNoticeSettings','auth:manageUser']);
-   const managementSettings=m.action==='settings:upsert'&&m.payload?.section==='ai_receptionist'&&context.managementAccess;
+   const ownerOnlyActions=new Set(['settings:upsert','settings:services-upsert','operations:saveSupplier','staff:saveContract','stock:saveItem','stock:saveAsset','profitability:saveRule','profitability:setEquipmentLife','management:saveTargets','teamGoals:saveTargets','teamGoals:saveNoticeSettings','auth:manageUser']);
+   const managementSettings=(m.action==='settings:upsert'&&m.payload?.section==='ai_receptionist'&&context.managementAccess)||(m.action==='settings:services-upsert'&&context.managementAccess);
    if(ownerOnlyActions.has(m.action)&&!context.ownerAccess&&!managementSettings)return reply(false,null,'Acción reservada al propietario.','403');
    if(m.action==='operations:deleteOrder'&&!context.managementAccess&&!context.ownerAccess)return reply(false,null,'Acceso reservado al equipo de Gestión.','403');
    if((['audit:clinic','backup:clinic'].includes(m.action)||String(m.action||'').startsWith('reconciliation:')||e.source===commissionsFrame.contentWindow||e.source===marketingFrame.contentWindow||['marketing:funnel','marketing:funnel-v235','marketing:campaign-roas'].includes(m.action))&&!context.managementAccess)return reply(false,null,'Acceso reservado al equipo de Gestión.','403');
@@ -940,6 +940,18 @@ totalsOnly?Promise.resolve({data:[],error:null}):loadAll(()=>db.from('patient_de
       const blocks=Array.isArray(m.payload?.blocks)?m.payload.blocks:null,availabilityOverrides=Array.isArray(m.payload?.availabilityOverrides)?m.payload.availabilityOverrides:null;
       if(!blocks||!availabilityOverrides||blocks.length>5000)result={data:null,error:{message:'Los bloqueos recibidos no son válidos.'}};
       else result=await db.rpc('atlas_update_agenda_blocks',{p_organization_id:context.organizationId,p_clinic_id:context.clinicId,p_blocks:blocks,p_availability_overrides:availabilityOverrides}).single();
+    }
+    else if(m.action==='settings:services-upsert'){
+      const services=m.payload?.services;
+      if(!Array.isArray(services)||services.length>500||services.some(item=>!item||typeof item.name!=='string'||!item.name.trim()||!Number.isFinite(Number(item.price))||Number(item.price)<0||!Number.isFinite(Number(item.duration))||Number(item.duration)<5))result={data:null,error:{message:'El catálogo de servicios no es válido.'}};
+      else{
+        const current=await db.from('clinic_settings').select('payload').eq('organization_id',context.organizationId).eq('clinic_id',context.clinicId).eq('section','sales').maybeSingle();
+        if(current.error)result=current;
+        else{
+          const payload={organization_id:context.organizationId,clinic_id:context.clinicId,section:'sales',payload:{...(current.data?.payload||{}),services},updated_by:context.userId,updated_at:new Date().toISOString()};
+          result=await db.from('clinic_settings').upsert(payload,{onConflict:'organization_id,clinic_id,section'}).select('section,payload,updated_at').single();
+        }
+      }
     }
     else if(m.action==='settings:upsert'){const section=m.payload?.section,incoming=m.payload?.payload||{};let nextPayload=incoming;if(section==='company'){const previous=await db.from('clinic_settings').select('payload').eq('organization_id',context.organizationId).eq('clinic_id',context.clinicId).eq('section','company').maybeSingle();if(previous.error)throw previous.error;const current=previous.data?.payload||{};nextPayload={...current,...incoming,center:{...(current.center||{}),...(incoming.center||{})},design:{...(current.design||{}),...(incoming.design||{})}}}const payload={organization_id:context.organizationId,clinic_id:context.clinicId,section,payload:nextPayload,updated_by:context.userId,updated_at:new Date().toISOString()};result=m.payload?.expectedUpdatedAt?await db.from('clinic_settings').update({payload:nextPayload,updated_by:context.userId,updated_at:payload.updated_at}).eq('organization_id',context.organizationId).eq('clinic_id',context.clinicId).eq('section',section).eq('updated_at',m.payload.expectedUpdatedAt).select('section,payload,updated_at').single():await db.from('clinic_settings').upsert(payload,{onConflict:'organization_id,clinic_id,section'}).select('section,payload,updated_at').single()}
     else return reply(false,null,'Operación central no reconocida.');
