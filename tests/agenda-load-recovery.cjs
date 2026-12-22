@@ -33,20 +33,21 @@ function clockHarness() {
 }
 function patientHarness() {
   const clock=clockHarness(), listeners=new Map(), requests=[], held=[];
-  let failure='synthetic pool timeout',hold=false;
+  let failure='synthetic pool timeout',hold=false,patientRows=null;
   const s={...clock, console:{error(){},warn(){}},ATLASCentralLoadPolicy:{createBackoff:()=>clock.policy()},
     patientMaster:[],customPatients:[],deletedPatientCodes:new Set(),appointments:[],selectedId:null,
     atlasPatientNameDisplay:v=>v||'',renders:0,renderPatientsTable(){},render(){s.renders++},
     document:{hidden:false,body:{appendChild(){}},createElement(){return {classList:{add(){},remove(){}}};},getElementById(){return null;}},
     addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);},
+    dispatchEvent(event){for(const fn of listeners.get(event.type)||[])fn(event);},
     ATLAS_CHILD_CENTRAL_CONTEXT:{organizationId:'synthetic-org',clinicId:'synthetic-clinic',userId:'synthetic-user'},
     alert(){throw new Error('Background load must not display a blocking alert');}
   };
   s.window=s;
   const respond=m=>{for(const fn of listeners.get('message')||[])fn({data:m});};
-  s.parent={postMessage(m){if(m.type!=='atlas:central-db-request')return;requests.push(m);const reply=()=>respond({type:'atlas:central-db-response',requestId:m.requestId,ok:!failure,error:failure,data:failure?null:[{id:'patient-synthetic',patient_number:1,first_name:'Prueba'}]});if(hold)held.push(reply);else Promise.resolve().then(reply);}};
+  s.parent={postMessage(m){if(m.type!=='atlas:central-db-request')return;requests.push(m);const reply=()=>respond({type:'atlas:central-db-response',requestId:m.requestId,ok:!failure,error:failure,data:failure?null:typeof patientRows==='function'?patientRows(m):patientRows||[{id:'patient-synthetic',patient_number:1,first_name:'Prueba'}]});if(typeof hold==='function'?hold(m):hold)held.push(reply);else Promise.resolve().then(reply);}};
   vm.createContext(s);vm.runInContext(agenda.match(/<script id="atlas-central-patients-v10">([\s\S]*?)<\/script>/)[1],s);
-  return {s,clock,requests,emit:respond,fail(value){failure=value;},hold(value){hold=value;},release(){for(const fn of held.splice(0))fn();}};
+  return {s,clock,requests,emit:respond,rows(value){patientRows=value;},fail(value){failure=value;},hold(value){hold=value;},release(){for(const fn of held.splice(0))fn();}};
 }
 function loaderHarness() {
   const clock=clockHarness();let fail=false,patientReady=true,appointmentCalls=0,patientCalls=0;
@@ -69,7 +70,7 @@ function loaderHarness() {
 function directoryHarness() {
   const clock=clockHarness(),queries=[];let hold=false,failTable='',waiters=[];
   const s={...clock,AbortController,context:{organizationId:'synthetic-org',clinicId:'synthetic-clinic',userId:'synthetic-user'},patientDirectoryInflight:new Map(),addSignedUrls:async rows=>rows,
-    db:{from(table){const q={table,columns:'',signal:null};queries.push(q);const c={select(value){q.columns=value;return c;},eq(){return c;},is(){return c;},order(){return c;},abortSignal(signal){q.signal=signal;return c;},range(){return new Promise(resolve=>{const respond=()=>resolve({data:table==='patients'?[{id:'patient-synthetic',patient_number:1}]:[],error:table===failTable?{message:'synthetic failure'}:null});q.signal.addEventListener('abort',()=>resolve({data:null,error:{message:'aborted'}}),{once:true});if(hold)waiters.push(respond);else respond();});}};return c;}}
+    db:{from(table){const q={table,columns:'',signal:null,filters:[]};queries.push(q);const c={select(value){q.columns=value;return c;},eq(){return c;},is(){return c;},in(column,ids){q.filters.push([column,ids]);return c;},order(){return c;},abortSignal(signal){q.signal=signal;return c;},range(){return new Promise(resolve=>{const respond=()=>resolve({data:table==='patients'?[{id:'patient-synthetic',patient_number:1}]:[],error:table===failTable?{message:'synthetic failure'}:null});q.signal.addEventListener('abort',()=>resolve({data:null,error:{message:'aborted'}}),{once:true});if(hold)waiters.push(respond);else respond();});}};return c;}}
   };
   const start=shell.indexOf(' async function loadPatientDirectory('),end=shell.indexOf(' async function loadAppointmentRows(',start);
   vm.createContext(s);vm.runInContext(shell.slice(start,end)+';this.load=loadPatientDirectory;',s);
@@ -125,10 +126,8 @@ async function run() {
     assert.equal(h.calls().appointmentCalls,2);assert.equal(JSON.stringify(h.s.appointments),saved);
     await h.clock.advance(1000);h.fail(false);await h.s.load(undefined,true);assert.equal(h.calls().appointmentCalls,3);assert.equal(h.s.centralReadPolicy.wait(),0);
   });
-  await test('Initial loads drain both reads before permitting a retry',async()=>{
-    const h=loaderHarness();let finishPatient;h.fail(true);h.s.window.atlasEnsureCentralPatients=()=>new Promise(resolve=>{finishPatient=resolve;});
-    const pending=h.s.load();await flush();assert.equal(h.s.loading,true);await h.s.load();assert.equal(h.calls().appointmentCalls,1);
-    finishPatient(false);await pending;assert.equal(h.s.loading,false);
+  await test('Appointment errors never start a patient-directory request',async()=>{
+    const h=loaderHarness();h.fail(true);await h.s.load();assert.equal(h.calls().patientCalls,0);assert.equal(h.s.loading,false);
   });
   await test('Malformed appointment responses are errors and preserve the previous agenda',async()=>{
     const h=loaderHarness();await h.s.load();const saved=JSON.stringify(h.s.appointments);h.s.request=async()=>null;await h.s.load(undefined,true);assert.equal(JSON.stringify(h.s.appointments),saved);assert(h.s.centralReadPolicy.wait()>0);
@@ -137,7 +136,7 @@ async function run() {
     const h=directoryHarness();h.hold(true);const a=h.s.load(),b=h.s.load();await flush();assert.equal(h.queries.length,4);h.release();const [x,y]=await Promise.all([a,b]);assert.equal(x,y);assert.equal(x.data.length,1);assert.equal(h.s.patientDirectoryInflight.size,0);
   });
   await test('Parent timeouts abort all directory pages and free the in-flight slot',async()=>{
-    const h=directoryHarness();h.hold(true);const pending=h.s.load();await flush();await h.clock.advance(25000);const result=await pending;
+    const h=directoryHarness();h.hold(true);const pending=h.s.load({patientIds:['patient-synthetic']});await flush();await h.clock.advance(25000);const result=await pending;
     assert.equal(result.error.code,'ATLAS_READ_TIMEOUT');assert(h.queries.every(q=>q.signal.aborted));assert.equal(h.s.patientDirectoryInflight.size,0);
     h.hold(false);assert.equal((await h.s.load()).data.length,1);
   });
@@ -168,6 +167,51 @@ async function run() {
     await h.clock.advance(50000);assert.equal((await a).error.code,'ATLAS_READ_TIMEOUT');assert.equal((await b).error.code,'ATLAS_READ_TIMEOUT');
     assert.equal(h.queries[0].signal.aborted,true);assert.equal(h.s.appointmentListInflight.size,0);assert.equal(h.s.appointmentListCache.size,0);
     h.release();assert.equal((await h.s.load(payload)).error,null);assert.equal(h.queries.length,2);
+  });
+  await test('Session readiness defers the complete directory until appointments have rendered',async()=>{
+    const h=patientHarness();h.fail(null);h.emit({type:'atlas:central-ready',...h.s.ATLAS_CHILD_CENTRAL_CONTEXT});await flush();
+    for(const tick of h.clock.intervals)tick();await flush();assert.equal(h.requests.length,0);
+    assert.equal(await h.s.atlasEnsureCentralPatients(['patient-synthetic']),true);assert.equal(h.requests.length,1);
+    assert.equal(h.requests[0].payload.patientIds[0],'patient-synthetic');assert.equal(h.s.ATLAS_PATIENT_DIRECTORY_COMPLETE,false);
+    h.s.dispatchEvent({type:'atlas:central-appointments-loaded'});await h.clock.advance(1500);
+    assert.equal(h.requests.length,2);assert.equal(h.requests[1].payload.patientIds,undefined);assert.equal(h.s.ATLAS_PATIENT_DIRECTORY_COMPLETE,true);
+  });
+  await test('A slow full directory never blocks patients needed by a newly selected day',async()=>{
+    const h=patientHarness();h.fail(null);h.rows(m=>(m.payload.patientIds||['patient-synthetic','patient-next']).map((id,i)=>({id,patient_number:i+1,first_name:id})));
+    await h.s.atlasEnsureCentralPatients(['patient-synthetic']);h.hold(m=>!m.payload.patientIds);
+    h.s.dispatchEvent({type:'atlas:central-appointments-loaded'});await h.clock.advance(1500);
+    assert.equal(h.s.ATLAS_PATIENT_DIRECTORY_COMPLETE,false);assert.equal(await h.s.atlasEnsureCentralPatients(['patient-next']),true);
+    assert(h.s.patientMaster.some(p=>p.remoteId==='patient-next'));h.release();await flush();assert.equal(h.s.ATLAS_PATIENT_DIRECTORY_COMPLETE,true);
+  });
+  await test('Scoped patient reads retain contact data and financial affiliation fields',async()=>{
+    const h=patientHarness();h.fail(null);h.rows([{id:'patient-synthetic',patient_number:1,first_name:'Prueba',phone:'SYNTHETIC',email:'synthetic@example.invalid',income:1500,debt:20}]);
+    assert.equal(await h.s.atlasEnsureCentralPatients(['patient-synthetic']),true);const p=h.s.patientMaster[0];
+    assert.equal(p.phone,'SYNTHETIC');assert.equal(p.email,'synthetic@example.invalid');assert.equal(p.collectedTotal,1500);assert.equal(p.debt,20);assert.equal(p.clubThresholdReached,true);
+  });
+  await test('Missing required patients remain an error rather than rendering unlinked appointments',async()=>{
+    const h=patientHarness();h.fail(null);assert.equal(await h.s.atlasEnsureCentralPatients(['missing-synthetic']),false);assert.equal(h.s.patientMaster.length,0);
+  });
+  await test('Longer background reads are not restarted at the old 25 or 30 second limits',async()=>{
+    const h=patientHarness();h.fail(null);h.hold(true);let finished=false;
+    const pending=h.s.atlasEnsureCentralPatients().then(value=>{finished=true;return value;});await h.clock.advance(30000);
+    assert.equal(finished,false);assert.equal(h.requests.length,1);h.release();assert.equal(await pending,true);
+  });
+  await test('All supporting reads are restricted to the same required patient IDs',async()=>{
+    const h=directoryHarness();await h.s.load({patientIds:['patient-synthetic']});assert.equal(h.queries.length,4);
+    for(const q of h.queries){assert.equal(q.filters.length,1);assert.equal(q.filters[0][0],q.table==='patients'?'id':'patient_id');assert.equal(q.filters[0][1][0],'patient-synthetic');}
+  });
+  await test('Empty and oversized patient scopes never query the full directory',async()=>{
+    const h=directoryHarness();assert.equal((await h.s.load({patientIds:[]})).data.length,0);assert.equal(h.queries.length,0);
+    assert.equal((await h.s.load({patientIds:Array.from({length:101},(_,i)=>'synthetic-'+i)})).error.code,'ATLAS_PATIENT_SCOPE');assert.equal(h.queries.length,0);
+  });
+  await test('Larger required patient sets are fetched in bounded batches',async()=>{
+    const h=patientHarness();h.fail(null);h.rows(m=>m.payload.patientIds.map((id,i)=>({id,patient_number:i+1,first_name:'Prueba'})));
+    assert.equal(await h.s.atlasEnsureCentralPatients(Array.from({length:205},(_,i)=>'synthetic-'+i)),true);
+    assert.deepEqual(h.requests.map(r=>r.payload.patientIds.length),[100,100,5]);assert.equal(h.s.patientMaster.length,205);
+  });
+  await test('Only the first day blocks initial rendering; later refreshes widen the window',async()=>{
+    const h=loaderHarness();await h.s.load();assert.equal(h.s.loadedWindowStart,'2026-12-22');assert.equal(h.s.loadedWindowEnd,'2026-12-22');
+    await h.s.load(undefined,true);assert.equal(h.s.loadedWindowStart,'2026-12-08');assert.equal(h.s.loadedWindowEnd,'2027-01-05');
   });
   for(const file of ['index.html','modules/agenda.html'])for(const m of fs.readFileSync(path.join(root,file),'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
     if(/\bsrc=/.test(m[1])||/type=["'](?:application\/json|importmap)/.test(m[1]))continue;new vm.Script(m[2],{filename:file});
