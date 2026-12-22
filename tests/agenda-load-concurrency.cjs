@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
+const {createBackoff} = require('../modules/central-load-policy.js');
 
 const source = fs.readFileSync('modules/agenda.html', 'utf8');
 const start = source.indexOf('async function loadCentral(anchor=currentDate');
@@ -12,7 +13,7 @@ assert.match(patientScript, /window\.ATLAS_PATIENTS_READY_PROMISE=new Promise/);
 assert.match(patientScript, /resolveInitialPatientLoad\?\.\(true\)/);
 const loader = source.slice(start, end).trim();
 assert.match(loader, /const appointmentRequest=request\('appointments:list'/);
-assert.match(loader, /Promise\.all\(\[appointmentRequest,patientLoad\]\)/);
+assert.match(loader, /Promise\.allSettled\(\[appointmentRequest,patientLoad\]\)/);
 
 let resolvePatients;
 let resolveAppointments;
@@ -23,6 +24,10 @@ const context = {
   Event: class Event { constructor(type) { this.type = type; } },
   console,
   moduleVisible: true,
+  document: {hidden:false},
+  centralReadPolicy:createBackoff(),
+  setInitialCalendarLoadState() {},
+  clearInitialCalendarLoadState() {},
   ready: false,
   loading: false,
   syncing: false,
