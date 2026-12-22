@@ -45,11 +45,18 @@ begin
       regexp_replace(lower(translate(concat_ws(' ',p.first_name,p.last_name_1,p.last_name_2),'áéíóúüñÁÉÍÓÚÜÑ','aeiouunAEIOUUN')),'[^a-z0-9]','','g') name_key
     from public.patients p where p.organization_id=v_org and p.clinic_id=p_clinic and p.deleted_at is null
   ),
+  contact_matches as (
+    select l.id lead_id,p.id patient_id,
+      case when l.name_key=p.name_key and length(l.name_key)>=8 then 1 else 2 end priority
+    from meta_leads l join patient_keys p on p.phone_key=l.phone_key
+    where l.patient_id is null and length(l.phone_key)>=9
+    union all
+    select l.id,p.id,3
+    from meta_leads l join patient_keys p on p.name_key=l.name_key
+    where l.patient_id is null and length(l.name_key)>=8
+  ),
   candidates as (
-    select l.id lead_id,p.id patient_id,case when l.phone_key=p.phone_key and l.name_key=p.name_key and length(l.name_key)>=8 then 1
-      when l.phone_key=p.phone_key and length(l.phone_key)>=9 then 2 else 3 end priority
-    from meta_leads l join patient_keys p on l.patient_id is null and
-      ((length(l.phone_key)>=9 and p.phone_key=l.phone_key) or (length(l.name_key)>=8 and p.name_key=l.name_key))
+    select lead_id,patient_id,min(priority) priority from contact_matches group by lead_id,patient_id
   ),
   best_candidates as (
     select lead_id,patient_id,dense_rank() over(partition by lead_id order by priority) as preference from candidates
@@ -125,7 +132,7 @@ begin
       and p.paid_at>=h.first_lead_at and p.paid_at<=now()
     group by h.patient_id
   ),
-  prior_payers as (
+  prior_payers as materialized (
     select h.patient_id from attributed h where exists (
       select 1 from public.payments p where p.patient_id=h.patient_id and p.organization_id=v_org and p.clinic_id=p_clinic
         and p.deleted_at is null and p.status='completed' and p.payment_type<>'refund' and p.amount>0 and p.paid_at<h.first_lead_at
