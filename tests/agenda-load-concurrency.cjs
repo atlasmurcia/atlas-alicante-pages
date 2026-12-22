@@ -12,8 +12,8 @@ const patientScript = source.match(/<script id="atlas-central-patients-v10">([\s
 assert.match(patientScript, /window\.ATLAS_PATIENTS_READY_PROMISE=new Promise/);
 assert.match(patientScript, /resolveInitialPatientLoad\?\.\(true\)/);
 const loader = source.slice(start, end).trim();
-assert.match(loader, /const appointmentRequest=request\('appointments:list'/);
-assert.match(loader, /Promise\.allSettled\(\[appointmentRequest,patientLoad\]\)/);
+assert.match(loader, /const rows=await request\('appointments:list'/);
+assert.match(loader, /rows\.map\(row=>row\.patient_id\)/);
 
 let resolvePatients;
 let resolveAppointments;
@@ -61,7 +61,7 @@ vm.runInContext(`${loader}\nglobalThis.runLoadCentral=loadCentral;`, context);
 
 (async () => {
   const loading = context.runLoadCentral();
-  assert.equal(appointmentRequestStarted, true, 'Appointment fetch starts before patient data resolves');
+  assert.equal(appointmentRequestStarted, true, 'Appointment fetch starts before requesting the referenced patient records');
   resolveAppointments([{ id: 'synthetic-appointment', client_ref: 'synthetic-ref', patient_id: 'synthetic-patient', updated_at: '2026-11-17T10:00:00Z' }]);
   await Promise.resolve();
   assert.equal(context.ready, false, 'Agenda waits to map rows until patient data is ready');
@@ -69,7 +69,7 @@ vm.runInContext(`${loader}\nglobalThis.runLoadCentral=loadCentral;`, context);
   await loading;
   assert.equal(context.ready, true, 'Agenda becomes ready after both loads finish');
   assert.equal(context.appointments[0].patientRemoteId, 'synthetic-patient');
-  console.log('Synthetic agenda check passed: appointment fetch overlaps patient loading and rendering waits for patient data.');
+  console.log('Synthetic agenda check passed: appointments load first and rendering waits for the referenced patients.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
