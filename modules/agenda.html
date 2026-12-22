@@ -1876,7 +1876,9 @@ function openModalFromCell(resource,time){
    document.getElementById('mProfessional').value=resource;
    if(allowed.length){
      let preferredTherapy='';
-     if((professionalCompetencies[resource]||[]).includes('osteopatía')){
+     if(normalizeSearch(resource)==='ruben soler'){
+       preferredTherapy='Valoración';
+     }else if((professionalCompetencies[resource]||[]).includes('osteopatía')){
        try{const catalog=JSON.parse(localStorage.getItem('atlasAlicanteSalesConfig_V1')||'null');preferredTherapy=(catalog?.services||[]).find(item=>item.active!==false&&normalizeSearch(item.name)==='fisioavanzada'&&Number(item.price)===65&&Number(item.duration)===60)?.name||''}catch(error){console.warn('No se pudo comprobar el servicio Fisioavanzada de 65 € y 60 minutos',error)}
      }
      const therapy=allowed.find(item=>item===preferredTherapy)||allowed[0];
