@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
-const source=html.slice(html.indexOf('async function atlasLoginContext('),html.indexOf(' async function enter(session)'));
+const source=html.slice(html.indexOf('async function atlasLoginContext('),html.indexOf(' async function enter('));
 function reader(fetch,set=setTimeout){return vm.runInNewContext(source+';atlasLoginContext',{fetch,AbortController,setTimeout:set,clearTimeout,ATLAS_SUPABASE_URL:'https://example.test',ATLAS_SUPABASE_KEY:'test'})}
 test('profile request is bounded',async()=>{
  const read=reader((url,options)=>new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new Error('aborted')))),fn=>setTimeout(fn,5));
