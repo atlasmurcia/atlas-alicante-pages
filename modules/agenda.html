@@ -3265,7 +3265,7 @@ window.sendPaymentDocumentsAutomatically=function(paymentId,patientName){central
   const preserved={created:[...initial.created,...remainder.created].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)),skipped:remainder.skipped,skippedReasons:remainder.skippedReasons};
   if(!preserved.skipped.length)return preserved;
   const flexible=attempt(tasks,true),best=flexible.skipped.length<preserved.skipped.length?flexible:preserved;
-  return best.skipped.length<preferred.skipped.length?best:preferred;
+  return best.skipped.length<initial.skipped.length?best:initial;
  }
  function planMbstWeeklyProblems(p,rows){const weeks=new Map();for(const row of rows.filter(row=>planMbst(row.therapy))){const week=planWeek(row.date);if(!weeks.has(week))weeks.set(week,new Set());weeks.get(week).add(row.date);}return [...weeks].filter(([,dates])=>dates.size<3).map(([week])=>week+': MBST necesita al menos tres días distintos.');}
  // Retry scarce courses before flexible therapies. Only new draft rows are rebuilt.
