@@ -1056,7 +1056,7 @@ fillAppointmentSelectors();setupPatientSearch();renderAgenda();loadAdministrativ
    if(!budgets.length)budgets=[blankPatientBudget()];
    for(const b of budgets)if(b.centralId)baseline.set(patientId+'/'+refFor(b),signature(b));
    if(editedBudget){
-    const editedIndex=budgets.findIndex(b=>String(b.centralId||'')===String(editedBudget.centralId||'')||(editedBudget.centralRef&&b.centralRef===editedBudget.centralRef));
+    const editedIndex=budgets.findIndex(b=>(editedBudget.centralId&&String(b.centralId)===String(editedBudget.centralId))||(editedBudget.centralRef&&b.centralRef===editedBudget.centralRef));
     if(editedIndex>=0){const central=budgets[editedIndex];budgets[editedIndex]={...central,...editedBudget,centralId:central.centralId||editedBudget.centralId,centralNumber:central.centralNumber||editedBudget.centralNumber,centralRef:central.centralRef||editedBudget.centralRef,centralUpdatedAt:editedBudget.centralUpdatedAt||central.centralUpdatedAt}}
     else budgets.unshift(editedBudget);
     currentBudgetId=editedBudget.id;
