@@ -40,7 +40,7 @@ begin
     if (r->>'ends_at')::timestamptz-(r->>'starts_at')::timestamptz<>interval '30 minutes' or r->'metadata'->>'professional_minutes'<>'30'
      or r->'professionals'<>jsonb_build_array(case when r->'metadata'->>'aftercareVisit'='osteo' then p_config->>'mainProfessional' else p_config->>'readaptProfessional' end)
     then raise exception 'La revisión debe durar 30 minutos con el profesional asignado.';end if;
-    if r->'services'<>jsonb_build_array(case when r->'metadata'->>'aftercareVisit'='osteo' then 'Osteopatía' else 'Readaptación' end) then raise exception 'Servicio incorrecto en la revisión presencial.';end if;
+    if r->'services'<>jsonb_build_array('Seguimiento presencial') then raise exception 'Servicio incorrecto en la revisión presencial.';end if;
    else
     if exists(select 1 from jsonb_array_elements_text(r->'services') v where lower(v) like 'mbst%' or lower(v) like '%bomba%' or lower(v) like '%onda%' or (center='murcia' and (lower(v) like '%imoove%' or lower(v) like '%imove%' or lower(v) like '%brains%' or upper(v)='DPA')) or (center='alicante' and lower(v) like '%physicalm%')) then raise exception 'Equipo excluido de la revisión presencial.';end if;
     if not exists(select 1 from jsonb_array_elements(p_originals) a where (a->'services') @> (r->'services')) then raise exception 'Equipo ajeno al plan original.';end if;
