@@ -985,6 +985,31 @@ fillAppointmentSelectors();setupPatientSearch();renderAgenda();loadAdministrativ
   const short=text.startsWith('No se pudieron cargar')?'Error al actualizar · Reintenta':text.startsWith('Hay cambios sin guardar')?'Cambios sin guardar':text.startsWith('No hay presupuestos guardados')?'Sin presupuestos en el servidor':text.startsWith('Consultando presupuestos')?'Consultando servidor…':text.startsWith('Hay presupuestos de este equipo')?'Presupuestos pendientes de confirmar':text.startsWith('Esperando conexión')?'Esperando conexión…':text.startsWith('✓ Presupuestos actualizados')?'✓ Listado actualizado':text;
   for(const id of ['budgetSaved','atlasBudgetRefreshState']){const label=document.getElementById(id);if(label){label.textContent=id==='budgetSaved'?short:text;label.style.display='inline-block';label.style.color=warning?'#9a3412':'';label.style.backgroundColor=warning&&id==='budgetSaved'?'#fff3d9':''}}
  }
+ function editorHasUnsavedChanges(){
+  if(window.atlasBudgetDiscountEditing===true)return true;
+  if(!window.atlasBudgetEditorDirty)return false;
+  const b=budgets.find(item=>String(item.id)===String(currentBudgetId));
+  if(!b)return true;
+  const same=(left,right)=>String(left??'')===String(right??'');
+  const formLines=readBudgetLines().map(line=>line.slice(0,4).map((value,index)=>index===0?String(value||''):Number(value||0)));
+  const savedLines=(b.lines||[]).map(line=>[String(line[0]||''),Number(line[1]||0),Number(line[2]||0),Number(line[3]||0)]);
+  const matches=same(document.getElementById('bName').value.trim()||'Presupuesto',b.name||'Presupuesto')&&
+   same(document.getElementById('bStatus').value,b.status||'Borrador')&&
+   same(document.getElementById('bTemplate').value,b.template||'libre')&&
+   same(document.getElementById('bPaymentMethod').value,b.paymentMethod||'Metálico')&&
+   same(document.getElementById('bPaymentTerms').value,b.paymentTerms||'single')&&
+   same(document.getElementById('bFirstPayment').value,b.firstPayment||'')&&
+   same(document.getElementById('bValidity').value,b.validity||'')&&
+   Number(document.getElementById('bDiscount').value||0)===Number(b.discount||0)&&
+   same(document.getElementById('bNotes').value,b.notes||'')&&
+   same(document.getElementById('bValuationProfessional')?.value,b.valuationProfessional||'')&&
+   same(document.getElementById('bReadaptProfessional')?.value,b.readaptProfessional||'')&&
+   same(document.getElementById('bBudgetPresenter')?.value,b.presenterId||'')&&
+   document.getElementById('bPeriodicCash').checked===(b.periodicCash===true)&&
+   JSON.stringify(formLines)===JSON.stringify(savedLines);
+  if(matches){window.atlasBudgetEditorDirty=false;return false}
+  return true
+ }
  async function syncAll(){if(!centralReady||syncing||applying)return;syncing=true;try{while(dirty.size){const [key,job]=dirty.entries().next().value;state('Guardando presupuesto en servidor…');const row=await request('budgets:upsert',job.payload);const same=dirty.get(key)===job;if(same)dirty.delete(key);else dirty.get(key).payload.expectedUpdatedAt=row.updated_at;baseline.set(key,job.signature);if(currentPatient?.remoteId===job.payload.patientId){const b=budgets.find(b=>refFor(b)===job.payload.clientRef);if(b){b.centralId=row.id;b.centralNumber=row.budget_number;b.centralUpdatedAt=row.updated_at}persistLocalOnly()}state('✓ Presupuesto confirmado en servidor')}renderBudgetCards()}catch(error){console.error('Presupuesto pendiente',error);state('Presupuesto sin confirmar · '+error.message+' · pulsa Guardar para reintentar')}finally{syncing=false;if(currentPatient?.remoteId){clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,80)}}}
  function persistLocalOnly(){applying=true;try{persistLocal()}finally{applying=false}}
  const saveLocal=window.saveCurrentBudget;window.saveCurrentBudget=function(){explicitSave=true;try{return saveLocal.apply(this,arguments)}finally{explicitSave=false;if(!currentPatient?.remoteId)state('Presupuesto sin confirmar · esperando la conexión de esta ficha');else if(!centralReady)state('Esperando conexión para guardar el presupuesto en el servidor…')}};
@@ -992,7 +1017,7 @@ fillAppointmentSelectors();setupPatientSearch();renderAgenda();loadAdministrativ
  function localIdFor(row,index){if(String(row.client_ref||'').startsWith('koibox:budget:')){const imported=Number(row.budget_number);if(Number.isInteger(imported)&&imported>0)return imported}const preferred=Number(row.metadata?.local_id);if(Number.isInteger(preferred)&&preferred>0)return preferred;const fromRef=Number(String(row.client_ref||'').split('-').pop());if(Number.isInteger(fromRef)&&fromRef>0)return fromRef;return Math.max(1,...budgets.map(b=>Number(b.id)||0))+index+1}
  function fromCentral(row,index){const terms=row.payment_terms||{},id=localIdFor(row,index),old=budgets.find(b=>(String(b.centralId||'')===String(row.id)||String(b.centralRef||'')===String(row.client_ref))&&Math.abs(budgetTotal(b)-Number(row.total||0))<0.01);return {id,centralId:row.id,centralNumber:row.budget_number,centralRef:row.client_ref,name:row.name,status:statusFromDb(row.status),template:terms.template||row.metadata?.template||'libre',paymentMethod:terms.method||'Metálico',paymentTerms:terms.terms||'single',firstPayment:terms.first_payment||'',validity:terms.validity||'',discount:Number(row.discount||0),closingDiscount:Number(terms.closing_discount||row.metadata?.closing_discount||0),notes:terms.notes||'',valuationProfessional:row.metadata?.valuation_professional||'',readaptProfessional:row.metadata?.readapt_professional||'',presenterName:row.metadata?.budget_presenter_name||'',presenterId:row.metadata?.budget_presenter_user_id||'',periodicCash:row.metadata?.periodic_cash===true,leadId:row.lead_id||row.metadata?.lead_id||null,leadAttributionMethod:row.lead_attribution_method||row.metadata?.lead_attribution_method||null,acceptedAt:row.accepted_at||'',createdAt:row.created_at,updatedAt:row.updated_at,centralUpdatedAt:row.updated_at,payments:old?.payments||[],lines:[...(row.budget_lines||[])].sort((a,b)=>Number(a.line_order)-Number(b.line_order)).map(l=>[l.service_name,Number(l.sessions),Number(l.unit_price),Number(l.discount||0),{kind:l.metadata?.line_kind||'service',productId:l.metadata?.product_id||null,vatRate:l.metadata?.vat_rate??null,cost:l.metadata?.cost??null}])}}
  async function loadCentral(){
-  if(window.atlasBudgetDiscountEditing===true||window.atlasBudgetEditorDirty){state('Hay cambios sin guardar. Guarda el presupuesto para actualizar el listado.');clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,800);return}
+  if(editorHasUnsavedChanges()){state('Hay cambios sin guardar. Guarda el presupuesto para actualizar el listado.');clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,800);return}
   if(!centralReady||!currentPatient?.remoteId){state('Esperando conexión con el servidor de presupuestos…');return}
   if(loading){reloadRequested=true;return}
   if(syncing){clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,100);return}
@@ -1001,7 +1026,7 @@ fillAppointmentSelectors();setupPatientSearch();renderAgenda();loadAdministrativ
   try{
    const rows=await request('budgets:list',{patientId,refresh:true});
    if(epoch!==loadEpoch)return;if(!Array.isArray(rows))throw new Error('Respuesta de presupuestos incompleta.');
-   if(window.atlasBudgetDiscountEditing===true||window.atlasBudgetEditorDirty){state('Hay cambios sin guardar. Guarda el presupuesto para actualizar el listado.');clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,800);return}
+   if(editorHasUnsavedChanges()){state('Hay cambios sin guardar. Guarda el presupuesto para actualizar el listado.');clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,800);return}
    if(currentPatient?.remoteId!==patientId||[...dirty.values()].some(job=>job.payload.patientId===patientId))return;
    loadedPatientId=patientId;const selectedId=currentBudgetId,selectedRef=budgets.find(b=>String(b.id)===String(currentBudgetId))?.centralRef;
    const preserved=budgets.filter(b=>{if(!b.lines?.some(l=>Number(l[1]||0)>0))return false;const row=rows.find(r=>String(r.id)===String(b.centralId||'')||String(r.client_ref||'')===String(b.centralRef||''));return (!row&&!b.centralId)||(row&&String(row.client_ref||'').startsWith('koibox:budget:')&&Math.abs(budgetTotal(b)-Number(row.total||0))>0.01)}).map(b=>({...b,centralId:null,centralNumber:null,centralUpdatedAt:null,centralRef:'budget-'+patientId+'-'+String(b.id)}));
