@@ -1010,14 +1010,36 @@ fillAppointmentSelectors();setupPatientSearch();renderAgenda();loadAdministrativ
   if(matches){window.atlasBudgetEditorDirty=false;return false}
   return true
  }
- async function syncAll(){if(!centralReady||syncing||applying)return;syncing=true;try{while(dirty.size){const [key,job]=dirty.entries().next().value;state('Guardando presupuesto en servidor…');const row=await request('budgets:upsert',job.payload);const same=dirty.get(key)===job;if(same)dirty.delete(key);else dirty.get(key).payload.expectedUpdatedAt=row.updated_at;baseline.set(key,job.signature);if(currentPatient?.remoteId===job.payload.patientId){const b=budgets.find(b=>refFor(b)===job.payload.clientRef);if(b){b.centralId=row.id;b.centralNumber=row.budget_number;b.centralUpdatedAt=row.updated_at}persistLocalOnly()}state('✓ Presupuesto confirmado en servidor')}renderBudgetCards()}catch(error){console.error('Presupuesto pendiente',error);state('Presupuesto sin confirmar · '+error.message+' · pulsa Guardar para reintentar')}finally{syncing=false;if(currentPatient?.remoteId){clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,80)}}}
+ function snapshotCurrentBudget(){
+  const b=budgets.find(item=>String(item.id)===String(currentBudgetId));
+  if(!b)return null;
+  if(window.atlasBudgetDiscountEditing===true)return {...b};
+  const formLines=readBudgetLines();
+  return {...b,
+   name:document.getElementById('bName').value.trim()||'Presupuesto',
+   status:document.getElementById('bStatus').value,
+   template:document.getElementById('bTemplate').value,
+   paymentMethod:document.getElementById('bPaymentMethod').value,
+   paymentTerms:document.getElementById('bPaymentTerms').value,
+   firstPayment:document.getElementById('bFirstPayment').value,
+   validity:document.getElementById('bValidity').value,
+   discount:Number(document.getElementById('bDiscount').value||0),
+   notes:document.getElementById('bNotes').value,
+   valuationProfessional:document.getElementById('bValuationProfessional')?.value||'',
+   readaptProfessional:document.getElementById('bReadaptProfessional')?.value||'',
+   presenterId:document.getElementById('bBudgetPresenter')?.value||'',
+   presenterName:document.getElementById('bBudgetPresenter')?.selectedOptions?.[0]?.textContent||'',
+   periodicCash:document.getElementById('bPeriodicCash').checked,
+   lines:formLines.map((line,index)=>[...line,b.lines?.[index]?.[4]||null])
+  }
+ }
+  async function syncAll(){if(!centralReady||syncing||applying)return;syncing=true;try{while(dirty.size){const [key,job]=dirty.entries().next().value;state('Guardando presupuesto en servidor…');const row=await request('budgets:upsert',job.payload);const same=dirty.get(key)===job;if(same)dirty.delete(key);else dirty.get(key).payload.expectedUpdatedAt=row.updated_at;baseline.set(key,job.signature);if(currentPatient?.remoteId===job.payload.patientId){const b=budgets.find(b=>refFor(b)===job.payload.clientRef);if(b){b.centralId=row.id;b.centralNumber=row.budget_number;b.centralUpdatedAt=row.updated_at}persistLocalOnly()}state('✓ Presupuesto confirmado en servidor')}renderBudgetCards()}catch(error){console.error('Presupuesto pendiente',error);state('Presupuesto sin confirmar · '+error.message+' · pulsa Guardar para reintentar')}finally{syncing=false;if(currentPatient?.remoteId){clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,80)}}}
  function persistLocalOnly(){applying=true;try{persistLocal()}finally{applying=false}}
  const saveLocal=window.saveCurrentBudget;window.saveCurrentBudget=function(){explicitSave=true;try{return saveLocal.apply(this,arguments)}finally{explicitSave=false;if(!currentPatient?.remoteId)state('Presupuesto sin confirmar · esperando la conexión de esta ficha');else if(!centralReady)state('Esperando conexión para guardar el presupuesto en el servidor…')}};
  const persistLocal=window.persistBudgets;window.persistBudgets=function(){persistLocal();if(applying||!currentPatient?.remoteId)return;const initialLoad=loadedPatientId!==currentPatient.remoteId;if(initialLoad&&!explicitSave)return;for(const b of budgets){if(initialLoad&&String(b.id)!==String(currentBudgetId))continue;const ref=refFor(b),key=currentPatient.remoteId+'/'+ref,sig=signature(b);if(baseline.get(key)===sig)continue;const existing=dirty.get(key);if(existing?.signature===sig)continue;dirty.set(key,{signature:sig,payload:{patientId:currentPatient.remoteId,clientRef:ref,budget:payloadFor(b),lines:linesFor(b),expectedUpdatedAt:b.centralUpdatedAt||null,operationId:crypto.randomUUID()}})}clearTimeout(syncTimer);syncTimer=setTimeout(syncAll,0)};
  function localIdFor(row,index){if(String(row.client_ref||'').startsWith('koibox:budget:')){const imported=Number(row.budget_number);if(Number.isInteger(imported)&&imported>0)return imported}const preferred=Number(row.metadata?.local_id);if(Number.isInteger(preferred)&&preferred>0)return preferred;const fromRef=Number(String(row.client_ref||'').split('-').pop());if(Number.isInteger(fromRef)&&fromRef>0)return fromRef;return Math.max(1,...budgets.map(b=>Number(b.id)||0))+index+1}
  function fromCentral(row,index){const terms=row.payment_terms||{},id=localIdFor(row,index),old=budgets.find(b=>(String(b.centralId||'')===String(row.id)||String(b.centralRef||'')===String(row.client_ref))&&Math.abs(budgetTotal(b)-Number(row.total||0))<0.01);return {id,centralId:row.id,centralNumber:row.budget_number,centralRef:row.client_ref,name:row.name,status:statusFromDb(row.status),template:terms.template||row.metadata?.template||'libre',paymentMethod:terms.method||'Metálico',paymentTerms:terms.terms||'single',firstPayment:terms.first_payment||'',validity:terms.validity||'',discount:Number(row.discount||0),closingDiscount:Number(terms.closing_discount||row.metadata?.closing_discount||0),notes:terms.notes||'',valuationProfessional:row.metadata?.valuation_professional||'',readaptProfessional:row.metadata?.readapt_professional||'',presenterName:row.metadata?.budget_presenter_name||'',presenterId:row.metadata?.budget_presenter_user_id||'',periodicCash:row.metadata?.periodic_cash===true,leadId:row.lead_id||row.metadata?.lead_id||null,leadAttributionMethod:row.lead_attribution_method||row.metadata?.lead_attribution_method||null,acceptedAt:row.accepted_at||'',createdAt:row.created_at,updatedAt:row.updated_at,centralUpdatedAt:row.updated_at,payments:old?.payments||[],lines:[...(row.budget_lines||[])].sort((a,b)=>Number(a.line_order)-Number(b.line_order)).map(l=>[l.service_name,Number(l.sessions),Number(l.unit_price),Number(l.discount||0),{kind:l.metadata?.line_kind||'service',productId:l.metadata?.product_id||null,vatRate:l.metadata?.vat_rate??null,cost:l.metadata?.cost??null}])}}
  async function loadCentral(){
-  if(editorHasUnsavedChanges()){state('Hay cambios sin guardar. Guarda el presupuesto para actualizar el listado.');clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,800);return}
   if(!centralReady||!currentPatient?.remoteId){state('Esperando conexión con el servidor de presupuestos…');return}
   if(loading){reloadRequested=true;return}
   if(syncing){clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,100);return}
@@ -1026,16 +1048,21 @@ fillAppointmentSelectors();setupPatientSearch();renderAgenda();loadAdministrativ
   try{
    const rows=await request('budgets:list',{patientId,refresh:true});
    if(epoch!==loadEpoch)return;if(!Array.isArray(rows))throw new Error('Respuesta de presupuestos incompleta.');
-   if(editorHasUnsavedChanges()){state('Hay cambios sin guardar. Guarda el presupuesto para actualizar el listado.');clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,800);return}
    if(currentPatient?.remoteId!==patientId||[...dirty.values()].some(job=>job.payload.patientId===patientId))return;
+   const keepEditor=editorHasUnsavedChanges(),editedBudget=keepEditor?snapshotCurrentBudget():null;
    loadedPatientId=patientId;const selectedId=currentBudgetId,selectedRef=budgets.find(b=>String(b.id)===String(currentBudgetId))?.centralRef;
    const preserved=budgets.filter(b=>{if(!b.lines?.some(l=>Number(l[1]||0)>0))return false;const row=rows.find(r=>String(r.id)===String(b.centralId||'')||String(r.client_ref||'')===String(b.centralRef||''));return (!row&&!b.centralId)||(row&&String(row.client_ref||'').startsWith('koibox:budget:')&&Math.abs(budgetTotal(b)-Number(row.total||0))>0.01)}).map(b=>({...b,centralId:null,centralNumber:null,centralUpdatedAt:null,centralRef:'budget-'+patientId+'-'+String(b.id)}));
    applying=true;budgets=[...rows.map(fromCentral),...preserved.filter(b=>!rows.some(r=>r.client_ref===b.centralRef))];
    if(!budgets.length)budgets=[blankPatientBudget()];
    for(const b of budgets)if(b.centralId)baseline.set(patientId+'/'+refFor(b),signature(b));
-   currentBudgetId=preserved.some(b=>String(b.id)===String(selectedId))?selectedId:(selectedRef&&budgets.find(b=>b.centralRef===selectedRef)?.id)||budgets[0].id;
-   persistLocal();applying=false;renderBudgetCards();selectBudget(currentBudgetId);setTimeout(()=>window.atlasLoadBudgetReceipts?.(),250);
-   state(preserved.length?'Hay presupuestos de este equipo pendientes de confirmar en el servidor':rows.length?'✓ Presupuestos actualizados desde el servidor':'No hay presupuestos guardados en el servidor para este paciente.');window.renderTreatmentControl?.()
+   if(editedBudget){
+    const editedIndex=budgets.findIndex(b=>String(b.centralId||'')===String(editedBudget.centralId||'')||(editedBudget.centralRef&&b.centralRef===editedBudget.centralRef));
+    if(editedIndex>=0){const central=budgets[editedIndex];budgets[editedIndex]={...central,...editedBudget,centralId:central.centralId||editedBudget.centralId,centralNumber:central.centralNumber||editedBudget.centralNumber,centralRef:central.centralRef||editedBudget.centralRef,centralUpdatedAt:editedBudget.centralUpdatedAt||central.centralUpdatedAt}}
+    else budgets.unshift(editedBudget);
+    currentBudgetId=editedBudget.id;
+   }else currentBudgetId=preserved.some(b=>String(b.id)===String(selectedId))?selectedId:(selectedRef&&budgets.find(b=>b.centralRef===selectedRef)?.id)||budgets[0].id;
+   persistLocal();applying=false;renderBudgetCards();if(!keepEditor)selectBudget(currentBudgetId);setTimeout(()=>window.atlasLoadBudgetReceipts?.(),250);
+   state(keepEditor?'✓ Listado actualizado; se conservan los cambios del presupuesto abierto':preserved.length?'Hay presupuestos de este equipo pendientes de confirmar en el servidor':rows.length?'✓ Presupuestos actualizados desde el servidor':'No hay presupuestos guardados en el servidor para este paciente.');window.renderTreatmentControl?.()
   }catch(error){if(epoch===loadEpoch){applying=false;state('No se pudieron cargar los presupuestos. Pulsa Actualizar presupuestos para reintentar.');console.error('No se pudieron cargar los presupuestos centrales',error)}}finally{if(epoch===loadEpoch){loading=false;if(reloadRequested){reloadRequested=false;clearTimeout(reloadTimer);reloadTimer=setTimeout(loadCentral,100)}}}
  }
  window.deleteCurrentBudget=async function(){const b=budgets.find(x=>String(x.id)===String(currentBudgetId));if(!b)return;const activePayments=(b.payments||[]).filter(p=>!['cancelled','Cancelado','Anulado','refunded'].includes(p.status));if(activePayments.length)return alert('Este presupuesto tiene cobros registrados y no se puede eliminar. Puedes anular los justificantes, pero el historial económico debe conservarse.');if(!confirm('¿Eliminar definitivamente el presupuesto P-'+String(b.id).padStart(4,'0')+'?'))return;try{if(b.centralId)await request('budgets:delete',{id:b.centralId});budgets=budgets.filter(x=>String(x.id)!==String(b.id));if(!budgets.length)budgets=[{...blankPatientBudget(),id:1,createdAt:new Date().toISOString(),payments:[]}];currentBudgetId=budgets[0].id;persistBudgets();renderBudgetCards();selectBudget(currentBudgetId);alert('Presupuesto eliminado correctamente.')}catch(error){alert('No se pudo eliminar el presupuesto: '+error.message)}};
