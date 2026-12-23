@@ -31,6 +31,9 @@ Sesiones manuales:
   disponibilidad, permanece pendiente y se informa el motivo.
 - Camilla y Tracción (equivalente al Robot de Murcia) empiezan desde el día
   15 del tratamiento: inicio +14 días, también para inicios entre semana.
+- Camilla FD puede pautarse hasta tres veces por semana, en días distintos.
+  Se respeta un mínimo de dos días entre sesiones y cada cita de 15 minutos
+  debe integrarse en otra visita compatible del paciente ese mismo día.
 - Alicante no dispone de PhysicalM: no se planifica ninguna variante, aunque
   figure en un presupuesto antiguo. Queda pendiente y se señala para revisión;
   no se borra del presupuesto ni se sustituye por otra terapia.
