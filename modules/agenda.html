@@ -451,7 +451,7 @@ function professionalDuration(a){if(a.aftercarePhase==='month1'&&['osteo','reada
  if(a.planId&&Number(a.duration)===60&&(a.services||[a.therapy]).some(s=>/fisioterapia|fisioavanzada|neuromod|osteopat/.test(normalizeSearch(s))))return a.professional?60:0;
  if(atlasIsNonClinicalContactAppointment(a))return 0;
  const services=Array.isArray(a.services)?a.services:[];
- const names=(services.length?services:[a.therapy]).filter(Boolean).map(s=>normalizeSearch(s));
+ const names=[...services,a.therapy].filter(Boolean).map(s=>normalizeSearch(s));
  if(names.some(name=>name.startsWith('fisioavanzada')||name==='fisioterapia')&&names.some(name=>name.includes('neuromodulacion'))&&names.some(name=>name.includes('osteopatia')))return a.professional?Number(a.duration||60):0;
  if(names.some(name=>name.includes('neuromodulacion'))&&names.some(name=>name.includes('osteopatia')))return a.professional?Math.min(60,Number(a.duration)||60):0;
  const t=(a.therapy||'').toLowerCase();
