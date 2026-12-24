@@ -52,6 +52,16 @@ paciente, los tiempos, profesionales, recursos, cantidades, esperas y ausencia
 de PhysicalM. El borrador muestra el resumen de sesiones por terapia.
 No se aplica ninguna cita sin la aprobación expresa de recepción.
 
+Frecuencia semanal obligatoria — aclaración del 24/12/2026:
+Si el plan no guarda una frecuencia por etapas explícita, se aplica el valor
+general de tres días de visita por semana. La validación comprueba cada semana
+completa del tratamiento y bloquea la aprobación si faltan o sobran días; la
+última semana puede tener menos visitas cuando ya no quedan sesiones suficientes.
+Las citas canceladas o eliminadas (incluidas las eliminadas lógicamente) no
+ocupan huecos, no consumen el máximo diario y no cuentan como días de visita.
+Los equipos y terapias se pueden repartir entre las fechas de visita permitidas,
+con un máximo diario de cuatro horas cuando esa sea la disponibilidad pautada.
+
 Pruebas: tests/planning-all-professionals.cjs y su prueba visual. Ejecutan el
 planificador y las funciones reales de competencias con configuración y
 pacientes ficticios, varios profesionales elegidos, modo unido y dividido,
