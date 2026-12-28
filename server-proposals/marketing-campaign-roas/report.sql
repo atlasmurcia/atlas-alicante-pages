@@ -26,13 +26,36 @@ begin
   end if;
 
   with
+  whatsapp_attribution as materialized (
+    select w.lead_id,count(distinct nullif(w.campaign_id,'')) campaign_count,
+      min(nullif(w.campaign_id,'')) campaign_id,
+      (array_agg(nullif(w.campaign_name,'') order by w.received_at desc nulls last,w.created_at desc))[1] campaign_name
+    from public.whatsapp_ad_attribution w
+    where w.organization_id=v_org and w.clinic_id=p_clinic and w.lead_id is not null
+    group by w.lead_id
+  ),
   meta_leads as materialized (
     select l.id,l.patient_id,l.created_at lead_at,
-      coalesce(case when l.metadata->>'campaign_id' ~ '^[0-9]+$' and l.metadata->>'campaign_attribution' in ('campaign_id','ad_id') then l.metadata->>'campaign_id' end,'unassigned') campaign_key,
-      nullif(l.metadata->>'campaign_name','') campaign_name,
+      case
+        when w.campaign_count>1 then 'unassigned'
+        when l.metadata->>'campaign_id' ~ '^[0-9]+$' and l.metadata->>'campaign_attribution' in ('campaign_id','ad_id')
+          and w.campaign_id is not null and w.campaign_id<>(l.metadata->>'campaign_id') then 'unassigned'
+        when l.metadata->>'campaign_id' ~ '^[0-9]+$' and l.metadata->>'campaign_attribution' in ('campaign_id','ad_id') then l.metadata->>'campaign_id'
+        when w.campaign_count=1 and w.campaign_id ~ '^[0-9]+$' then w.campaign_id
+        else 'unassigned'
+      end campaign_key,
+      case
+        when w.campaign_count>1 then null
+        when l.metadata->>'campaign_id' ~ '^[0-9]+$' and l.metadata->>'campaign_attribution' in ('campaign_id','ad_id')
+          and w.campaign_id is not null and w.campaign_id<>(l.metadata->>'campaign_id') then null
+        when l.metadata->>'campaign_id' ~ '^[0-9]+$' and l.metadata->>'campaign_attribution' in ('campaign_id','ad_id') then coalesce(nullif(l.metadata->>'campaign_name',''),w.campaign_name)
+        when w.campaign_count=1 and w.campaign_id ~ '^[0-9]+$' then w.campaign_name
+        else null
+      end campaign_name,
       regexp_replace(regexp_replace(coalesce(l.phone,''),'[^0-9]','','g'),'^(0034|34)(?=[0-9]{9}$)','','g') phone_key,
       regexp_replace(lower(translate(concat_ws(' ',l.first_name,l.last_name),'áéíóúüñÁÉÍÓÚÜÑ','aeiouunAEIOUUN')),'[^a-z0-9]','','g') name_key
     from public.leads l
+    left join whatsapp_attribution w on w.lead_id=l.id
     where l.organization_id=v_org and l.clinic_id=p_clinic and l.deleted_at is null and lower(l.source)='meta'
       and l.status<>'duplicate' and coalesce(l.metadata->>'archived_as_test','false')<>'true'
       and coalesce(l.metadata->>'funnel_exclusion_reason','') not in ('technical_test','duplicate_phone')

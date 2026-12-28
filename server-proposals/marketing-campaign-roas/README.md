@@ -9,7 +9,9 @@
 - Se informa como `invoiced_amount`, separado del importe de presupuestos aceptados y de los cobros netos.
 - Las facturas de pacientes sin campaña única confirmada se muestran en `pending.invoiced_unassigned`.
 
-La atribución sigue usando la cohorte actual por campaña única y las coincidencias únicas de teléfono o nombre. La vinculación de campañas de WhatsApp y la asignación directa de citas/presupuestos por `lead_id` quedan fuera de este cambio y deben revisarse por separado antes de considerar completa la atribución.
+La atribución toma primero un ID de campaña verificado del lead y usa `whatsapp_ad_attribution` como respaldo cuando el lead tiene una sola campaña registrada. Si hay varias campañas en WhatsApp o hay contradicción con el ID del lead, el paciente queda pendiente. Los IDs de campaña de los registros actuales de WhatsApp coinciden con la tabla de gasto de Meta.
+
+La asignación directa de citas y presupuestos por `lead_id` queda pendiente para una fase posterior. La cohorte todavía usa campaña única por paciente y coincidencias únicas de teléfono o nombre; no redistribuye conversiones de pacientes con varias campañas a partir de citas o presupuestos directos.
 
 ## Revisión necesaria antes de publicar
 

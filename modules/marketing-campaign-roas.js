@@ -9,7 +9,7 @@
     <div class="tablewrap"><table id="roas-table" aria-label="Retorno de campañas de Meta"></table></div>
     <p id="roas-pending" class="roas-note"></p>
     <details class="roas-method"><summary>Cómo se calcula el retorno</summary><ul>
-      <li>Solo campañas con identificador verificado de Meta. Los formularios por sí solos pueden pertenecer a varias campañas.</li>
+      <li>Solo campañas con identificador verificado en el lead o en una atribución única de WhatsApp. Si los identificadores se contradicen o WhatsApp registra varias campañas para el mismo lead, el resultado queda pendiente.</li>
       <li>Leads sin duplicados marcados, vinculados a una ficha o mediante coincidencia única por teléfono o nombre. Una persona con varias campañas posibles queda pendiente.</li>
       <li>Los resultados se asignan al primer lead del paciente en su única campaña. Las valoraciones y primeras consultas son citas realizadas. Un cierre es un presupuesto aceptado o un tratamiento reconocido realizado después de valoración o primera consulta.</li>
       <li>Importe aceptado: suma de presupuestos aceptados después del primer lead. Facturación neta: facturas emitidas vinculadas a pagos posteriores al lead; incluye la original rectificada y su rectificativa de signo opuesto. No equivale al dinero cobrado.</li>
