@@ -13,8 +13,9 @@ La atribución toma primero un ID de campaña verificado del lead y usa `whatsap
 
 Cuando el paciente tiene campañas distintas, la propuesta puede resolverlo por una cita completada, un presupuesto aceptado o un pago posterior vinculado al lead. Si los vínculos directos apuntan a campañas distintas, la facturación y el cobro permanecen pendientes. Se observaron 17 citas y 16 presupuestos vinculados a leads Meta; la función nueva usará esos campos al calcular las conversiones.
 
-## Revisión necesaria antes de publicar
+## Comprobación sintética y publicación
 
-- Probar en entorno sintético un pago facturado, una rectificativa completa y una campaña ambigua.
-- Comparar las sumas por paciente con documentos de prueba, sin usar datos de pacientes de producción.
-- Aplicar primero la función SQL en backend según su flujo de cambios; después publicar la interfaz para que aparezca la columna de facturación.
+- La función se ejecutó dentro de una transacción en `ATLAS Alicante - Pruebas Sintéticas`, usando pacientes, leads, citas, presupuestos, pagos y facturas inventados. Se comprobaron el vínculo directo, WhatsApp con campaña única, conflicto de campañas y facturación neta (350 € de factura menos 50 € de rectificativa = 300 €).
+- Las tablas de gasto y atribución, y los campos `lead_id` que faltaban en esa base de pruebas, se añadieron solo durante la transacción. Después se revirtió todo y se verificó que no quedaran la función, tablas, datos ni cambios de esquema.
+- Esta prueba valida la lógica con el esquema sintético disponible; no sustituye la revisión contra el esquema real de Alicante.
+- Antes de mostrar la columna en ATLAS, aplicar la función SQL en el backend de la clínica siguiendo su flujo de cambios y reconciliarla con producción.
