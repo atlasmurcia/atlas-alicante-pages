@@ -11,7 +11,7 @@
 
 La atribución toma primero un ID de campaña verificado del lead y usa `whatsapp_ad_attribution` como respaldo cuando el lead tiene una sola campaña registrada. Si hay varias campañas en WhatsApp o hay contradicción con el ID del lead, el paciente queda pendiente. Los IDs de campaña de los registros actuales de WhatsApp coinciden con la tabla de gasto de Meta.
 
-La asignación directa de citas y presupuestos por `lead_id` queda pendiente para una fase posterior. La cohorte todavía usa campaña única por paciente y coincidencias únicas de teléfono o nombre; no redistribuye conversiones de pacientes con varias campañas a partir de citas o presupuestos directos.
+Cuando el paciente tiene campañas distintas, la propuesta puede resolverlo por una cita completada, un presupuesto aceptado o un pago posterior vinculado al lead. Si los vínculos directos apuntan a campañas distintas, la facturación y el cobro permanecen pendientes. Se observaron 17 citas y 16 presupuestos vinculados a leads Meta; la función nueva usará esos campos al calcular las conversiones.
 
 ## Revisión necesaria antes de publicar
 

@@ -87,10 +87,27 @@ begin
   unique_contact as (
     select lead_id,min(patient_id::text)::uuid patient_id from best_candidates where preference=1 group by lead_id having count(*)=1
   ),
+  direct_patient_candidates as (
+    select l.id lead_id,a.patient_id from meta_leads l join public.appointments a
+      on coalesce(a.lead_id::text,nullif(a.metadata->>'lead_id',''),nullif(a.metadata->'leadContext'->>'id',''),nullif(a.metadata->'leadContext'->>'lead_id',''))=l.id::text
+    where a.organization_id=v_org and a.clinic_id=p_clinic and a.deleted_at is null and (l.patient_id is null or l.patient_id=a.patient_id)
+    union
+    select l.id,b.patient_id from meta_leads l join public.budgets b
+      on coalesce(b.lead_id::text,nullif(b.metadata->>'lead_id',''),nullif(b.metadata->'leadContext'->>'id',''),nullif(b.metadata->'leadContext'->>'lead_id',''))=l.id::text
+    where b.organization_id=v_org and b.clinic_id=p_clinic and b.deleted_at is null and (l.patient_id is null or l.patient_id=b.patient_id)
+    union
+    select l.id,p.patient_id from meta_leads l join public.payments p on nullif(p.metadata->>'lead_id','')=l.id::text
+    where p.organization_id=v_org and p.clinic_id=p_clinic and p.deleted_at is null and (l.patient_id is null or l.patient_id=p.patient_id)
+  ),
+  direct_patient_unique as (
+    select lead_id,min(patient_id::text)::uuid patient_id from direct_patient_candidates
+    group by lead_id having count(distinct patient_id)=1
+  ),
   linked as materialized (
-    select l.*,coalesce(p.id,u.patient_id) resolved_patient_id,(p.id is null and u.patient_id is not null) contact_match
+    select l.*,coalesce(p.id,d.patient_id,u.patient_id) resolved_patient_id,(p.id is null and d.patient_id is null and u.patient_id is not null) contact_match
     from meta_leads l left join patient_keys p on p.id=l.patient_id
     left join unique_contact u on u.lead_id=l.id
+    left join direct_patient_unique d on d.lead_id=l.id
   ),
   selected as materialized (
     select * from linked where (p_from is null or lead_at >= p_from::timestamp at time zone 'Europe/Madrid')
@@ -108,8 +125,33 @@ begin
     select * from patient_history where (p_from is null or first_lead_at>=p_from::timestamp at time zone 'Europe/Madrid')
       and (p_to is null or first_lead_at<(p_to+1)::timestamp at time zone 'Europe/Madrid')
   ),
+  direct_campaign_evidence as materialized (
+    select a.patient_id,l.campaign_key
+    from public.appointments a join linked l on coalesce(a.lead_id::text,nullif(a.metadata->>'lead_id',''),nullif(a.metadata->'leadContext'->>'id',''),nullif(a.metadata->'leadContext'->>'lead_id',''))=l.id::text and l.resolved_patient_id=a.patient_id
+    where a.organization_id=v_org and a.clinic_id=p_clinic and a.deleted_at is null and a.status='completed' and a.starts_at>=l.lead_at and a.starts_at<=now() and l.campaign_key<>'unassigned'
+    union
+    select b.patient_id,l.campaign_key
+    from public.budgets b join linked l on coalesce(b.lead_id::text,nullif(b.metadata->>'lead_id',''),nullif(b.metadata->'leadContext'->>'id',''),nullif(b.metadata->'leadContext'->>'lead_id',''))=l.id::text and l.resolved_patient_id=b.patient_id
+    where b.organization_id=v_org and b.clinic_id=p_clinic and b.deleted_at is null and b.status='accepted' and b.accepted_at>=l.lead_at and b.accepted_at<=now() and l.campaign_key<>'unassigned'
+    union
+    select p.patient_id,l.campaign_key
+    from public.payments p join linked l on nullif(p.metadata->>'lead_id','')=l.id::text and l.resolved_patient_id=p.patient_id
+    where p.organization_id=v_org and p.clinic_id=p_clinic and p.deleted_at is null and p.status='completed' and p.paid_at>=l.lead_at and p.paid_at<=now() and l.campaign_key<>'unassigned'
+  ),
+  direct_campaigns as (
+    select patient_id,count(distinct campaign_key) campaign_count,min(campaign_key) campaign_key
+    from direct_campaign_evidence group by patient_id
+  ),
+  cohort_resolved as materialized (
+    select h.*,
+      case when h.campaign_count=1 and h.campaign_key<>'unassigned' then h.campaign_key
+        when d.campaign_count=1 then d.campaign_key else 'unassigned' end attributed_campaign_key,
+      not (h.campaign_count=1 and h.campaign_key<>'unassigned') and coalesce(d.campaign_count,0)=1 direct_attribution
+    from cohort h left join direct_campaigns d on d.patient_id=h.patient_id
+  ),
   attributed as materialized (
-    select * from cohort where campaign_count=1 and campaign_key<>'unassigned'
+    select patient_id,first_lead_at,contact_only,attributed_campaign_key campaign_key,direct_attribution
+    from cohort_resolved where attributed_campaign_key<>'unassigned'
   ),
   service_catalog as (
     select distinct upper(regexp_replace(translate(coalesce(s->>'name',s->>'service_name',''),'ÁÉÍÓÚÜÑáéíóúüñºª','AEIOUUNaeiouun'),'[^[:alnum:]]','','g')) service_norm,
@@ -172,6 +214,7 @@ begin
   outcome as (
     select h.campaign_key,count(*) patients,
       count(*) filter(where h.contact_only) contact_patients,
+      count(*) filter(where h.direct_attribution) direct_attributed_patients,
       count(*) filter(where v.valuation) valuations,count(*) filter(where v.first_consult) first_consults,
       count(*) filter(where v.valuation or v.first_consult) visits,
       count(*) filter(where t.started) started_treatments,count(*) filter(where b.accepted>0) accepted_budgets,
@@ -221,6 +264,7 @@ begin
       coalesce(o.started_treatments,0) started_treatments,coalesce(o.accepted_budgets,0) accepted_budgets,
       coalesce(o.treatments_closed,0) treatments_closed,coalesce(o.accepted_amount,0) accepted_amount,
       coalesce(o.invoiced,0) invoiced_amount,
+      coalesce(o.direct_attributed_patients,0) direct_attributed_patients,
       coalesce(o.cash,0) cash,coalesce(o.cash_contact,0) cash_contact,coalesce(o.cash_prior,0) cash_prior,coalesce(o.prior_patients,0) prior_patients
     from campaign_keys k left join lead_counts l using(campaign_key) left join outcome o using(campaign_key)
       left join spend s on s.campaign_id=k.campaign_key
@@ -230,13 +274,15 @@ begin
     'period_from',b.period_from,'period_to',b.period_to,'spend_from',b.spend_from,'spend_to',b.spend_to,'spend_updated_at',b.spend_updated_at,
     'spend_complete',coalesce(b.period_from>=b.spend_from and b.period_to<=b.spend_to,false),
     'invoice_tracking',true,
+    'direct_lead_attribution',true,
     'pending',jsonb_build_object(
       'leads_without_patient',(select count(*) from selected where resolved_patient_id is null),
       'leads_without_campaign',(select count(*) from selected where campaign_key='unassigned'),
-      'patients_multiple_campaigns',(select count(*) from cohort where campaign_count>1),
-      'patients_without_campaign',(select count(*) from cohort where campaign_count=1 and campaign_key='unassigned'),
-      'cash_unassigned',(select coalesce(sum(p.cash),0) from cohort h join net_payments p on p.patient_id=h.patient_id where h.campaign_count>1 or h.campaign_key='unassigned'),
-      'invoiced_unassigned',(select coalesce(sum(i.invoiced),0) from cohort h join net_invoices i on i.patient_id=h.patient_id where h.campaign_count>1 or h.campaign_key='unassigned')
+      'patients_multiple_campaigns',(select count(*) from cohort_resolved where campaign_count>1 and attributed_campaign_key='unassigned'),
+      'patients_without_campaign',(select count(*) from cohort_resolved where campaign_count=1 and campaign_key='unassigned' and attributed_campaign_key='unassigned'),
+      'patients_resolved_by_direct_lead',(select count(*) from cohort_resolved where direct_attribution),
+      'cash_unassigned',(select coalesce(sum(p.cash),0) from cohort_resolved h join net_payments p on p.patient_id=h.patient_id where h.attributed_campaign_key='unassigned'),
+      'invoiced_unassigned',(select coalesce(sum(i.invoiced),0) from cohort_resolved h join net_invoices i on i.patient_id=h.patient_id where h.attributed_campaign_key='unassigned')
     )
   ) into v_result from bounds b;
   return v_result;
