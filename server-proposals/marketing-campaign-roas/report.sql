@@ -132,6 +132,14 @@ begin
       and p.paid_at>=h.first_lead_at and p.paid_at<=now()
     group by h.patient_id
   ),
+  net_invoices as (
+    select h.patient_id,coalesce(sum(case when i.invoice_type='R1' then -abs(i.total) else i.total end),0) invoiced
+    from cohort h
+      join public.payments p on p.patient_id=h.patient_id and p.organization_id=v_org and p.clinic_id=p_clinic
+        and p.deleted_at is null and p.paid_at>=h.first_lead_at and p.paid_at<=now()
+      join public.sales_invoices i on i.payment_id=p.id and i.organization_id=v_org and i.clinic_id=p_clinic and i.status in ('issued','rectified')
+    group by h.patient_id
+  ),
   prior_payers as materialized (
     select h.patient_id from attributed h where exists (
       select 1 from public.payments p where p.patient_id=h.patient_id and p.organization_id=v_org and p.clinic_id=p_clinic
@@ -147,10 +155,12 @@ begin
       count(*) filter(where t.started or b.accepted>0) treatments_closed,
       coalesce(sum(b.accepted_amount),0) accepted_amount,
       coalesce(sum(p.cash),0) cash,coalesce(sum(p.cash) filter(where h.contact_only),0) cash_contact,
+      coalesce(sum(i.invoiced),0) invoiced,
       coalesce(sum(p.cash) filter(where prior.patient_id is not null),0) cash_prior,
       count(*) filter(where prior.patient_id is not null) prior_patients
     from attributed h left join first_visit v on v.patient_id=h.patient_id left join treatment t on t.patient_id=h.patient_id
       left join accepted_budgets b on b.patient_id=h.patient_id left join net_payments p on p.patient_id=h.patient_id
+      left join net_invoices i on i.patient_id=h.patient_id
       left join prior_payers prior on prior.patient_id=h.patient_id
     group by h.campaign_key
   ),
@@ -187,6 +197,7 @@ begin
       coalesce(o.valuations,0) valuations,coalesce(o.first_consults,0) first_consults,coalesce(o.visits,0) visits,
       coalesce(o.started_treatments,0) started_treatments,coalesce(o.accepted_budgets,0) accepted_budgets,
       coalesce(o.treatments_closed,0) treatments_closed,coalesce(o.accepted_amount,0) accepted_amount,
+      coalesce(o.invoiced,0) invoiced_amount,
       coalesce(o.cash,0) cash,coalesce(o.cash_contact,0) cash_contact,coalesce(o.cash_prior,0) cash_prior,coalesce(o.prior_patients,0) prior_patients
     from campaign_keys k left join lead_counts l using(campaign_key) left join outcome o using(campaign_key)
       left join spend s on s.campaign_id=k.campaign_key
@@ -195,12 +206,14 @@ begin
     'campaigns',coalesce((select jsonb_agg(to_jsonb(r) order by r.spend desc nulls last,r.leads desc,r.campaign_id) from report_rows r),'[]'::jsonb),
     'period_from',b.period_from,'period_to',b.period_to,'spend_from',b.spend_from,'spend_to',b.spend_to,'spend_updated_at',b.spend_updated_at,
     'spend_complete',coalesce(b.period_from>=b.spend_from and b.period_to<=b.spend_to,false),
+    'invoice_tracking',true,
     'pending',jsonb_build_object(
       'leads_without_patient',(select count(*) from selected where resolved_patient_id is null),
       'leads_without_campaign',(select count(*) from selected where campaign_key='unassigned'),
       'patients_multiple_campaigns',(select count(*) from cohort where campaign_count>1),
       'patients_without_campaign',(select count(*) from cohort where campaign_count=1 and campaign_key='unassigned'),
-      'cash_unassigned',(select coalesce(sum(p.cash),0) from cohort h join net_payments p on p.patient_id=h.patient_id where h.campaign_count>1 or h.campaign_key='unassigned')
+      'cash_unassigned',(select coalesce(sum(p.cash),0) from cohort h join net_payments p on p.patient_id=h.patient_id where h.campaign_count>1 or h.campaign_key='unassigned'),
+      'invoiced_unassigned',(select coalesce(sum(i.invoiced),0) from cohort h join net_invoices i on i.patient_id=h.patient_id where h.campaign_count>1 or h.campaign_key='unassigned')
     )
   ) into v_result from bounds b;
   return v_result;
