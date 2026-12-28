@@ -1,6 +1,6 @@
 # Retorno de campañas y facturación
 
-`report.sql` es una propuesta para la función de servidor `atlas_marketing_campaign_roas`. No es una migración y no modifica las facturas ni los pagos. Requiere revisión y aplicación controlada por la persona responsable del backend.
+`report.sql` documenta la función de servidor `atlas_marketing_campaign_roas`. La migración lista para revisión está en `supabase/migrations/20261228170000_atlas_marketing_campaign_roas_attribution.sql`. Ninguna de las dos se ha aplicado a producción; la migración no modifica facturas ni pagos.
 
 ## Criterio de facturación
 
@@ -18,4 +18,4 @@ Cuando el paciente tiene campañas distintas, la propuesta puede resolverlo por 
 - La función se ejecutó dentro de una transacción en `ATLAS Alicante - Pruebas Sintéticas`, usando pacientes, leads, citas, presupuestos, pagos y facturas inventados. Se comprobaron el vínculo directo, WhatsApp con campaña única, conflicto de campañas y facturación neta (350 € de factura menos 50 € de rectificativa = 300 €).
 - Las tablas de gasto y atribución, y los campos `lead_id` que faltaban en esa base de pruebas, se añadieron solo durante la transacción. Después se revirtió todo y se verificó que no quedaran la función, tablas, datos ni cambios de esquema.
 - Esta prueba valida la lógica con el esquema sintético disponible; no sustituye la revisión contra el esquema real de Alicante.
-- Antes de mostrar la columna en ATLAS, aplicar la función SQL en el backend de la clínica siguiendo su flujo de cambios y reconciliarla con producción.
+- Antes de mostrar la columna en ATLAS, revisar la migración contra el proyecto de ATLAS CRM usado por Alicante y desplegarla con el flujo de cambios aprobado.
