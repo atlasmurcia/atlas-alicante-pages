@@ -1,5 +1,5 @@
--- Felicitación privada al alcanzar 100 € netos de cobro vinculado al presupuesto.
--- La fecha de registro del pago limita el cambio a las nuevas operaciones.
+-- Solo la señal de reserva de 100 € registrada y confirmada activa el reconocimiento privado.
+-- Un pago parcial o total del presupuesto no equivale a una señal.
 CREATE OR REPLACE FUNCTION public.atlas_objectives_alicante_snapshot(p_organization_id uuid, p_clinic_id uuid, p_period date DEFAULT NULL::date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -34,30 +34,22 @@ begin
  values(p_organization_id,p_clinic_id,v_period,v_hour,v_values) on conflict(clinic_id,snapshot_hour) do update set values=excluded.values;
 
  with accepted as (
-  select b.id, b.patient_id, coalesce(b.accepted_at, payments.first_payment) as accepted_at,
-         b.metadata, payments.last_payment
+  select b.id, b.patient_id, coalesce(b.accepted_at, reservation.paid_at) as accepted_at,
+         b.metadata, reservation.created_at as reservation_at
   from public.budgets b
   join lateral (
-   select sum(case when pay.payment_type='refund' then -abs(pay.amount)
-                   when pay.status='completed' and pay.cancelled_at is null then pay.amount
-                   else 0 end) as net_paid,
-          min(pay.paid_at) filter (where pay.status='completed' and pay.cancelled_at is null
-            and pay.payment_type<>'refund' and pay.amount>0) as first_payment,
-          max(pay.created_at) filter (where pay.status='completed' and pay.cancelled_at is null
-            and pay.payment_type<>'refund' and pay.amount>0) as last_payment,
-          bool_or(pay.payment_type='deposit' and pay.status='completed'
-            and pay.cancelled_at is null and pay.amount>0) as has_deposit
+   select pay.paid_at, pay.created_at
    from public.payments pay
    where pay.budget_id=b.id and pay.organization_id=b.organization_id and pay.clinic_id=b.clinic_id
-     and pay.deleted_at is null and pay.status in ('completed','cancelled','refunded')
-  ) payments on payments.net_paid>=100
+     and pay.payment_type='deposit' and pay.amount=100 and pay.status='completed'
+     and pay.deleted_at is null and pay.cancelled_at is null and pay.paid_at is not null
+     and pay.created_at>=timestamptz '2026-12-29 15:33:06.695102+00'
+   order by pay.created_at, pay.id
+   limit 1
+  ) reservation on true
   where b.organization_id=p_organization_id and b.clinic_id=p_clinic_id
-    and b.deleted_at is null and b.total>0
-    and (b.status='accepted' or (b.status in ('draft','delivered') and payments.has_deposit))
-    and payments.last_payment>=timestamptz '2026-12-29 15:33:06.695102+00'
-    and coalesce(b.accepted_at, payments.first_payment) is not null
- ), candidates as (
-  select b.id,b.accepted_at,b.last_payment,a.id valuation_id, evaluator.user_id evaluator_id, presenter.user_id presenter_id
+    and b.deleted_at is null and b.total>0 and b.status in ('accepted','draft','delivered') ), candidates as (
+  select b.id,b.accepted_at,b.reservation_at,a.id valuation_id, evaluator.user_id evaluator_id, presenter.user_id presenter_id
   from accepted b
   join lateral (
    select ap.id,ap.professionals
@@ -95,7 +87,7 @@ begin
  insert into public.objective_notifications
   (organization_id,clinic_id,recipient_user_id,kind,period,title,body,payload,dedupe_key)
  select p_organization_id,p_clinic_id,r.recipient_id,'personal_sale',
-   date_trunc('month',c.last_payment at time zone 'Europe/Madrid')::date,
+   date_trunc('month',c.reservation_at at time zone 'Europe/Madrid')::date,
    '¡Tratamiento confirmado!',
    '🎉 ¡Enhorabuena! Tu trabajo ha contribuido a confirmar un tratamiento. Gracias por tu aportación al equipo.',
    '{}'::jsonb,'sale:'||c.id
