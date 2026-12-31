@@ -175,15 +175,24 @@ atlasLogin.querySelector('div[style]').textContent='Versión 244 · Sesiones ind
  function atlasLinkedLeadContactPatch(before,after){const patch={};if(before.first_name!==after.first_name)patch.first_name=atlasPatientNameDisplay(after.first_name);if(before.last_name_1!==after.last_name_1||before.last_name_2!==after.last_name_2)patch.last_name=[after.last_name_1,after.last_name_2].filter(Boolean).map(atlasPatientNameDisplay).join(' ')||null;if(before.phone!==after.phone)patch.phone=after.phone||null;if(before.email!==after.email)patch.email=after.email||null;return patch}
  async function createNumberedPatient(payload){
   payload=normalizePatientNameFields(payload);
-  // The database's unique organization/number constraint arbitrates concurrent saves.
-  for(let attempt=0;attempt<5;attempt++){
-   const latest=await db.from('patients').select('patient_number').eq('organization_id',context.organizationId).order('patient_number',{ascending:false}).limit(1).maybeSingle();
+  // RLS may hide numbers from other clinics, but uniqueness is organization-wide.
+  // Never reuse a rejected number when the visible maximum remains unchanged.
+  const creationContext=context,deadline=Date.now()+20000;
+  let candidate=0;
+  for(let attempt=0;attempt<12;attempt++){
+   if(context!==creationContext)return {data:null,error:{code:'ATLAS_CONTEXT_CHANGED',message:'La sesión ha cambiado. Comprueba los datos antes de guardar.'}};
+   if(attempt&&Date.now()>=deadline)break;
+   const latest=await db.from('patients').select('patient_number').eq('organization_id',creationContext.organizationId).order('patient_number',{ascending:false}).limit(1).maybeSingle();
    if(latest.error)return latest;
-   const result=await db.from('patients').insert({...payload,patient_number:Number(latest.data?.patient_number||0)+1}).select().single();
+   if(context!==creationContext)return {data:null,error:{code:'ATLAS_CONTEXT_CHANGED',message:'La sesión ha cambiado. Comprueba los datos antes de guardar.'}};
+   if(attempt&&Date.now()>=deadline)break;
+   candidate=Math.max(candidate+1,Number(latest.data?.patient_number||0)+1);
+   if(!Number.isSafeInteger(candidate))return {data:null,error:{code:'ATLAS_NUMBER_INVALID',message:'No se pudo calcular un número de paciente válido.'}};
+   const result=await db.from('patients').insert({...payload,patient_number:candidate}).select().single();
    const collision=result.error?.code==='23505'&&String(result.error.message||'').includes('patients_organization_id_patient_number_key');
    if(!collision)return result;
   }
-  return {data:null,error:{code:'ATLAS_NUMBER_BUSY',message:'Se están dando de alta varios pacientes a la vez. Pulsa Guardar de nuevo.'}};
+  return {data:null,error:{code:'ATLAS_NUMBER_BUSY',message:'No se ha podido reservar un número de paciente libre. Comprueba el listado y vuelve a intentarlo; si persiste, avisa a soporte.'}};
  }
  async function loadPatientDirectory(payload={}){
   const patientIds=Array.isArray(payload.patientIds)?[...new Set(payload.patientIds.map(id=>String(id||'').trim()).filter(Boolean))].sort():null;
